@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LyricCam — Motion Graphic Demo</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; font-family: system-ui, sans-serif; background: #101014; color: #eee; display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 20px; }
+  h1 { font-size: 20px; margin: 4px 0; }
+  canvas#stage { width: min(720px, 92vw); aspect-ratio: 16/9; background: #000; border-radius: 12px; box-shadow: 0 8px 30px rgba(0,0,0,.5); }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+  button { background: #2b2b33; color: #eee; border: 1px solid #444; border-radius: 8px; padding: 9px 16px; font-size: 14px; cursor: pointer; }
+  button.active, button:hover { background: #ff2d55; border-color: #ff2d55; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  .status { font-size: 13px; opacity: .75; min-height: 18px; }
+</style>
+</head>
+<body>
+  <h1>LyricCam — Motion Graphic Demo (dummy camera)</h1>
+  <canvas id="stage" width="1280" height="720"></canvas>
+  <div class="row">
+    <button id="btn-subtitle">Theme: Subtitle (karaoke fill)</button>
+    <button id="btn-wall">Theme: Lyrics Wall (glow)</button>
+    <button id="btn-record" disabled>Record 3s</button>
+  </div>
+  <div class="row">
+    <button id="btn-share" disabled>Share</button>
+    <button id="btn-dl" disabled>Download</button>
+  </div>
+  <div class="status" id="status">loading…</div>
+
+<script type="module">
+import { createMotion } from '../src/render/motion.js';
+import Recorder from '../src/record/recorder.js';
+import { Share } from '../src/record/share.js';
+
+const canvas = document.getElementById('stage');
+const ctx = canvas.getContext('2d');
+const statusEl = document.getElementById('status');
+const setStatus = (s) => statusEl.textContent = s;
+
+/* --- Dummy lyrics (fake LRC: {t, text}) --- */
+const LINES = [
+  { t: 0.0, text: 'Neon lights are burning slow' },
+  { t: 3.0, text: 'Every heartbeat finds the beat' },
+  { t: 6.0, text: 'We are dancing in the glow' },
+  { t: 9.0, text: 'Lost inside the melody' },
+  { t: 12.0, text: 'Never want to let it go' },
+];
+const DURATION = 15;
+
+/* --- Motion graphic module --- */
+const motion = createMotion({ theme: 'subtitle' });
+motion.configure({ fontSize: 64, color: '#ffffff', karaokeColor: '#ff2d55', opacity: 1 });
+
+/* --- Support check --- */
+const sup = Recorder.isSupported();
+const shareSup = Share.isSupported();
+setStatus(`MediaRecorder: ${sup.mediaRecorder} · captureStream: ${sup.captureStream} · WebShare files: ${shareSup.webShareFiles} · mime: ${Recorder.pickMimeType() || 'default'}`);
+document.getElementById('btn-record').disabled = !sup.supported;
+document.getElementById('btn-share').disabled = !shareSup.webShareFiles;
+
+/* --- Fake "camera": animated color canvas drawn UNDER the lyrics --- */
+let lastFrame = performance.now();
+let songTime = 0;
+let lastLineIndex = -1;
+
+function drawDummyCamera(t) {
+  // slowly shifting gradient + moving blob = stand-in for a person in front of the camera
+  const g = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+  const hue = (t * 12) % 360;
+  g.addColorStop(0, `hsl(${hue}, 45%, 22%)`);
+  g.addColorStop(1, `hsl(${(hue + 90) % 360}, 55%, 12%)`);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  const bx = canvas.width / 2 + Math.sin(t * 0.9) * 130;
+  const by = canvas.height * 0.62 + Math.sin(t * 1.4) * 40;
+  const bg = ctx.createRadialGradient(bx, by, 20, bx, by, 260);
+  bg.addColorStop(0, 'rgba(255,255,255,0.75)');
+  bg.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = bg;
+  ctx.beginPath();
+  ctx.arc(bx, by, 260, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function findActiveIndex(t) {
+  let idx = -1;
+  for (let i = 0; i < LINES.length; i++) if (t >= LINES[i].t) idx = i;
+  return idx;
+}
+
+function loop(now) {
+  const dt = (now - lastFrame) / 1000;
+  lastFrame = now;
+  if (!recordingPaused) songTime = (songTime + dt) % DURATION;
+
+  drawDummyCamera(songTime);
+
+  const idx = findActiveIndex(songTime);
+  const active = idx >= 0 ? LINES[idx] : null;
+  let progress = 0;
+  if (active && idx + 1 < LINES.length) progress = Math.min(1, (songTime - active.t) / (LINES[idx + 1].t - active.t));
+  else if (active) progress = Math.min(1, (songTime - active.t) / 3);
+
+  if (idx !== lastLineIndex) {
+    motion.setLines(LINES, idx);
+    lastLineIndex = idx;
+  }
+
+  // For lyrics-wall theme, the lyric layer must be UNDER the "camera" person —
+  // so for that theme we redraw camera blob on top of lyrics:
+  if (motion.getStyle() === 'lyrics-wall') {
+    motion.render(ctx, active, progress, songTime);
+    drawCameraBlob(songTime); // person in front of the wall
+  } else {
+    drawCameraBlobHighlight(songTime);
+    motion.render(ctx, active, progress, songTime);
+  }
+  requestAnimationFrame(loop);
+}
+
+// In wall mode the gradient stays as the wall base; blob drawn on top
+function drawCameraBlob(t) {
+  const bx = canvas.width / 2 + Math.sin(t * 0.9) * 130;
+  const by = canvas.height * 0.62 + Math.sin(t * 1.4) * 40;
+  const bg = ctx.createRadialGradient(bx, by, 20, bx, by, 220);
+  bg.addColorStop(0, 'rgba(255,255,255,0.85)');
+  bg.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = bg;
+  ctx.beginPath();
+  ctx.arc(bx, by, 220, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawCameraBlobHighlight() { /* subtitle mode: blob already drawn under lyrics */ }
+
+let recordingPaused = false;
+requestAnimationFrame(loop);
+
+/* --- Theme buttons --- */
+const btnSub = document.getElementById('btn-subtitle');
+const btnWall = document.getElementById('btn-wall');
+btnSub.classList.add('active');
+btnSub.onclick = () => { motion.setStyle('subtitle'); btnSub.classList.add('active'); btnWall.classList.remove('active'); };
+btnWall.onclick = () => { motion.setStyle('lyrics-wall'); btnWall.classList.add('active'); btnSub.classList.remove('active'); };
+
+/* --- Record 3 seconds --- */
+let lastBlob = null;
+const btnRecord = document.getElementById('btn-record');
+const btnShare = document.getElementById('btn-share');
+const btnDl = document.getElementById('btn-dl');
+
+btnRecord.onclick = async () => {
+  if (lastBlob) { /* allow re-record */ }
+  try {
+    btnRecord.disabled = true;
+    recordingPaused = false;
+    songTime = 0; lastLineIndex = -1;
+    const info = await Recorder.start(canvas, { fps: 30 });
+    setStatus(`recording… (${info.mimeType})`);
+    await new Promise(r => setTimeout(r, 3000));
+    lastBlob = await Recorder.stop();
+    const ext = lastBlob.type.includes('mp4') ? 'mp4' : 'webm';
+    setStatus(`done: ${(lastBlob.size / 1024).toFixed(0)} KB, ${lastBlob.type}`);
+    btnDl.disabled = false;
+    btnShare.disabled = !(shareSup.webShareFiles);
+    btnDl.onclick = () => Recorder.download(lastBlob, `lyriccam-demo.${ext}`);
+    btnShare.onclick = () => Share.shareVideo(lastBlob, `lyriccam-demo.${ext}`, { title: 'LyricCam demo' }).then(r => setStatus(`share → ${r.method}${r.error ? ' (' + r.error + ')' : ''}`));
+  } catch (err) {
+    setStatus(`record failed: ${err.message}`);
+    btnRecord.disabled = false;
+  } finally {
+    btnRecord.disabled = !sup.supported;
+  }
+};
+</script>
+</body>
+</html>

@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>LyricCam — kamera + lirik karaoke</title>
+<style>
+  :root {
+    --bg: #0d0f14;
+    --fg: #e8eaf0;
+    --accent: #6cf2c0;
+    --muted: #8a92a6;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg);
+    font-family: system-ui, -apple-system, sans-serif;
+    display: flex; flex-direction: column; align-items: center;
+    min-height: 100vh; padding: 16px;
+  }
+  header h1 { margin: 0 0 2px; font-size: 22px; letter-spacing: 1px; }
+  header p { margin: 0 0 12px; color: var(--muted); font-size: 13px; }
+
+  /* --- stage: kamera (canvas) di layer bawah, lirik overlay di atas --- */
+  #stage {
+    position: relative;
+    width: min(640px, 92vw);
+    aspect-ratio: 4 / 3;
+    background: #161a22;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 8px 30px rgba(0,0,0,.5);
+  }
+  #camCanvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #lyricsOverlay {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column;
+    justify-content: flex-end; align-items: center;
+    padding: 24px 16px 40px;
+    gap: 6px;
+    pointer-events: none;
+    text-align: center;
+  }
+  .lyr-line {
+    font-size: clamp(16px, 3.5vw, 26px);
+    line-height: 1.35;
+    color: rgba(255,255,255,.45);
+    text-shadow: 0 2px 8px rgba(0,0,0,.85), 0 0 2px rgba(0,0,0,.9);
+    transition: color .15s, transform .15s;
+    max-width: 92%;
+  }
+  .lyr-line.active {
+    color: var(--accent);
+    font-weight: 700;
+    transform: scale(1.08);
+  }
+  .lyr-line.past { color: rgba(255,255,255,.18); }
+  .lyr-hint {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    color: var(--muted); font-size: 15px; text-align: center; padding: 20px;
+  }
+
+  /* --- panel kontrol --- */
+  #panel {
+    width: min(640px, 92vw);
+    margin-top: 14px;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  input, button {
+    background: #1a1f2a; color: var(--fg);
+    border: 1px solid #2a3040; border-radius: 8px;
+    padding: 9px 12px; font-size: 14px;
+  }
+  input { flex: 1; min-width: 120px; }
+  input:focus { outline: 1px solid var(--accent); }
+  button { cursor: pointer; }
+  button:hover { background: #232a38; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  #btnPrimary { background: var(--accent); color: #08281c; font-weight: 700; border-color: transparent; }
+  #status { font-size: 13px; color: var(--muted); min-height: 18px; }
+  #status.err { color: #ff8a8a; }
+  #seekRow { align-items: center; }
+  #seek { flex: 1; }
+  #clock { font-variant-numeric: tabular-nums; font-size: 13px; color: var(--muted); min-width: 96px; text-align: right; }
+  .meta { font-size: 12px; color: var(--muted); }
+</style>
+</head>
+<body>
+  <header>
+    <h1>🎤 LyricCam</h1>
+    <p>Kamera + lirik karaoke real-time (LRCLIB, no API key)</p>
+  </header>
+
+  <div id="stage">
+    <canvas id="camCanvas" width="1280" height="960"></canvas>
+    <div id="lyricsOverlay"></div>
+    <div class="lyr-hint" id="hint">Klik "Aktifkan Kamera" untuk mulai</div>
+  </div>
+
+  <div id="panel">
+    <div class="row">
+      <input id="inArtist" placeholder="Artist (mis. Coldplay)" />
+      <input id="inTitle" placeholder="Judul lagu (mis. Fix You)" />
+      <input id="inDuration" type="number" min="0" step="1" placeholder="Durasi (detik, opsional)" style="flex:.5" />
+    </div>
+    <div class="row">
+      <button id="btnCamera">Aktifkan Kamera</button>
+      <button id="btnSearch" class="primary">Cari Lirik</button>
+      <button id="btnPlay" disabled>▶ Play</button>
+      <button id="btnPause" disabled>⏸ Pause</button>
+      <button id="btnRecord">⏺ Rekam</button>
+      <button id="btnShare" disabled>📤 Share</button>
+    </div>
+    <div class="row">
+      <span class="meta">Theme:</span>
+      <button data-theme="dom" class="primary">DOM (default)</button>
+      <button data-theme="subtitle">Subtitle Karaoke</button>
+      <button data-theme="lyrics-wall">Lyrics Wall</button>
+    </div>
+    <div class="row" id="seekRow">
+      <input id="seek" type="range" min="0" max="0" step="0.1" value="0" disabled aria-label="Seek" />
+      <span id="clock">0.0 / 0.0s</span>
+    </div>
+    <div id="status">Siap.</div>
+    <div class="meta" id="trackMeta"></div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
