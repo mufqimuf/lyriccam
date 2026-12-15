@@ -6,6 +6,16 @@
 <title>LyricCam: kamera + lirik karaoke</title>
 <meta name="color-scheme" content="dark" />
 <meta name="theme-color" content="#0b0d11" />
+<script>
+  // Mode output OBS: pasang class sebelum tampil supaya panel tidak berkedip.
+  (function () {
+    var q = new URLSearchParams(location.search);
+    if (q.has('output') || q.has('obs')) {
+      document.documentElement.classList.add('output');
+      if (q.has('transparent')) document.documentElement.classList.add('transparent');
+    }
+  })();
+</script>
 <style>
   :root {
     --bg: #0b0d11;
@@ -265,8 +275,9 @@
     aspect-ratio: 9 / 16;
     margin-inline: auto;
   }
+  #stage[data-format="16:9"] { aspect-ratio: 16 / 9; }
   #stage[data-format="4:3"] { aspect-ratio: 4 / 3; }
-  #formatPicker { margin-top: 10px; }
+  #formatPicker { margin-top: 10px; grid-template-columns: repeat(3, 1fr); }
 
   .check {
     display: flex;
@@ -327,6 +338,44 @@
     outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
+
+  .obs-title {
+    margin: 16px 0 0;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--fg);
+  }
+  #btnCopyObs { width: 100%; margin-top: 4px; }
+
+  /* --- mode output OBS (?output): hanya canvas, tanpa panel --- */
+  html.output, html.output body {
+    height: 100%;
+    min-height: 0;
+    margin: 0;
+    overflow: hidden;
+    background: #000;
+  }
+  html.output.transparent, html.output.transparent body { background: transparent; }
+  html.output header,
+  html.output .panel,
+  html.output #hint,
+  html.output #recBadge { display: none; }
+  html.output .wrap { max-width: none; margin: 0; padding: 0; }
+  html.output main { display: block; }
+  html.output #stage {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    max-height: none;
+    margin: 0;
+    aspect-ratio: auto;
+    border: 0;
+    border-radius: 0;
+    background: #000;
+  }
+  html.output.transparent #stage { background: transparent; }
+  html.output #camCanvas { object-fit: contain; }
 
   @media (max-width: 959px) {
     main { grid-template-columns: minmax(0, 1fr); }
@@ -414,6 +463,7 @@
           <div class="seg" id="themePicker" role="radiogroup" aria-label="Tema tampilan"></div>
           <div class="seg" id="formatPicker" role="radiogroup" aria-label="Format video">
             <button type="button" role="radio" aria-checked="true" data-format="9:16">9:16 TikTok</button>
+            <button type="button" role="radio" aria-checked="false" data-format="16:9">16:9 Discord</button>
             <button type="button" role="radio" aria-checked="false" data-format="4:3">4:3</button>
           </div>
           <label class="check" for="chkDepth">
@@ -421,6 +471,12 @@
             <span>Orang di depan lirik</span>
           </label>
           <p class="meta">Butuh kamera atau video. Model dimuat sekali (sekitar 10 MB).</p>
+          <h3 class="obs-title">Output OBS</h3>
+          <p id="obsStatus" class="meta">Belum ada output OBS yang aktif.</p>
+          <div class="field">
+            <input id="obsUrl" type="text" readonly aria-label="URL output OBS" />
+          </div>
+          <button id="btnCopyObs" type="button">Salin URL</button>
         </section>
 
         <section class="sec" aria-labelledby="secKamera">

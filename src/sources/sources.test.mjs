@@ -12,6 +12,7 @@ import { loadOffset } from './sourceManager.js';
 import { createManualSource, parseDuration } from './manual.js';
 import { appLabel, isBrowserApp, cleanTrack } from './cleanTrack.js';
 import { createBridgeSource } from './bridge.js';
+import { createRemote } from '../sync/remote.js';
 
 // ---- MOCK (shape per Spotify Web API docs) ----
 const MOCK_NOW_PLAYING = {
@@ -225,4 +226,76 @@ test('bridge reports disconnected after two failed fetches', async () => {
   assert.equal(statuses.length, 1);
   assert.equal(statuses[0].connected, false);
   assert.equal(src.connected, false);
+});
+
+// ---- remote sync (UNIT-003) ----
+// Fake fetch: mencatat panggilan, lalu mengembalikan respons yang sudah ditentukan.
+function recordingFetch(respond) {
+  const calls = [];
+  const fn = async (url, init = {}) => {
+    calls.push({ url, init });
+    return respond(url, init);
+  };
+  return { fn, calls };
+}
+
+test('remote pushSettings sends POST text/plain JSON and returns true on 204', async () => {
+  const settings = { theme: 'neon', format: '16:9', depth: 0, offset: 0.5, autoDetect: true, v: 1 };
+  const rec = recordingFetch(() => ({ ok: true, status: 204, json: async () => null }));
+  const remote = createRemote({ fetchImpl: rec.fn });
+  assert.equal(await remote.pushSettings(settings), true);
+  assert.equal(rec.calls.length, 1);
+  assert.equal(rec.calls[0].url, 'http://localhost:8771/settings');
+  assert.equal(rec.calls[0].init.method, 'POST');
+  assert.equal(rec.calls[0].init.headers['Content-Type'], 'text/plain');
+  assert.deepEqual(JSON.parse(rec.calls[0].init.body), settings);
+});
+
+test('remote pullSettings returns data from the helper envelope', async () => {
+  const data = { theme: 'subtitle', format: '4:3', depth: 1, offset: -1, autoDetect: false, v: 1 };
+  const rec = recordingFetch(() => ({ ok: true, status: 200, json: async () => ({ ok: true, at: 5, data }) }));
+  const remote = createRemote({ fetchImpl: rec.fn });
+  assert.deepEqual(await remote.pullSettings(), data);
+  assert.equal(rec.calls[0].url, 'http://localhost:8771/settings');
+});
+
+test('remote pull returns null for ok:false, HTTP errors and throws', async () => {
+  const empty = createRemote({ fetchImpl: recordingFetch(() => ({ ok: true, status: 200, json: async () => ({ ok: false, reason: 'empty' }) })).fn });
+  assert.equal(await empty.pullSettings(), null);
+  assert.equal(await empty.pullStatus(), null);
+  const http500 = createRemote({ fetchImpl: recordingFetch(() => ({ ok: false, status: 500, json: async () => ({}) })).fn });
+  assert.equal(await http500.pullStatus(), null);
+  const down = createRemote({ fetchImpl: async () => { throw new Error('down'); } });
+  assert.equal(await down.pullSettings(), null);
+});
+
+test('remote push returns false on 403, HTTP errors and throws', async () => {
+  const forbidden = createRemote({ fetchImpl: recordingFetch(() => ({ ok: false, status: 403 })).fn });
+  assert.equal(await forbidden.pushStatus({ camera: 'ok' }), false);
+  const down = createRemote({ fetchImpl: async () => { throw new Error('down'); } });
+  assert.equal(await down.pushSettings({ theme: 'x' }), false);
+  assert.equal(await down.pushStatus({ camera: 'off' }), false);
+});
+
+test('remote status round-trip shape', async () => {
+  const status = { camera: 'ok', cameraLabel: 'Test Cam', theme: 'neon', format: '16:9', segmenter: 'off', track: 'A - B' };
+  const rec = recordingFetch((url, init) => {
+    if (init.method === 'POST') return { ok: true, status: 204, json: async () => null };
+    return { ok: true, status: 200, json: async () => ({ ok: true, at: 1234, data: status }) };
+  });
+  const remote = createRemote({ fetchImpl: rec.fn });
+  assert.equal(await remote.pushStatus(status), true);
+  assert.equal(rec.calls[0].url, 'http://localhost:8771/output-status');
+  assert.deepEqual(await remote.pullStatus(), { at: 1234, data: status });
+});
+
+test('remote aborts a hanging fetch after the timeout and returns null', async () => {
+  const hanging = (url, init) => new Promise((_, reject) => {
+    init.signal.addEventListener('abort', () => reject(new Error('aborted')));
+  });
+  const remote = createRemote({ fetchImpl: hanging });
+  const started = Date.now();
+  assert.equal(await remote.pullSettings(), null);
+  assert.equal(await remote.pushSettings({ theme: 'x' }), false);
+  assert.ok(Date.now() - started < 3000);
 });
