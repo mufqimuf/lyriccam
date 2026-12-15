@@ -2,11 +2,45 @@
 // Modul ini TIDAK menggambar dan TIDAK menjalankan rAF. Pemilik render loop ada di main.js.
 // Setiap sumber: { kind: 'camera' | 'file', el, mirror, stop() }.
 
-export async function startCamera({ facingMode = 'user', idealW = 1280, idealH = 720 } = {}) {
-  const stream = await navigator.mediaDevices.getUserMedia({
+// Kalau ada kamera virtual yang cocok preferLabel (mis. NVIDIA Broadcast), pakai itu.
+// Gagal di tahap ini tidak menggagalkan kamera: stream awal dipakai.
+async function preferDevice(stream, idealW, idealH, preferLabel) {
+  if (!preferLabel || !navigator.mediaDevices.enumerateDevices) return stream;
+  const cur = stream.getVideoTracks()[0];
+  if (!cur) return stream;
+  const curId = cur.getSettings().deviceId;
+  const devices = await navigator.mediaDevices.enumerateDevices();
+  const pick = devices.find((d) => d.kind === 'videoinput' && preferLabel.test(d.label));
+  if (!pick || pick.deviceId === curId) return stream;
+  let next;
+  try {
+    next = await navigator.mediaDevices.getUserMedia({
+      video: { deviceId: { exact: pick.deviceId }, width: { ideal: idealW }, height: { ideal: idealH } },
+      audio: false,
+    });
+  } catch {
+    return stream;
+  }
+  for (const t of stream.getTracks()) t.stop();
+  return next;
+}
+
+export async function startCamera({
+  facingMode = 'user',
+  idealW = 1280,
+  idealH = 720,
+  preferLabel = /nvidia broadcast/i,
+} = {}) {
+  let stream = await navigator.mediaDevices.getUserMedia({
     video: { facingMode, width: { ideal: idealW }, height: { ideal: idealH } },
     audio: false,
   });
+  try {
+    stream = await preferDevice(stream, idealW, idealH, preferLabel);
+  } catch {
+    /* preferensi perangkat gagal: tetap pakai stream awal */
+  }
+  const label = (stream.getVideoTracks()[0] && stream.getVideoTracks()[0].label) || '';
   const video = document.createElement('video');
   video.srcObject = stream;
   video.playsInline = true;
@@ -22,6 +56,7 @@ export async function startCamera({ facingMode = 'user', idealW = 1280, idealH =
     kind: 'camera',
     el: video,
     mirror: true,
+    label,
     stop() {
       for (const t of stream.getTracks()) t.stop();
       video.srcObject = null;

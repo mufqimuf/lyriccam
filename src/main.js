@@ -13,6 +13,7 @@ import { Recorder } from './record/recorder.js';
 import { Share } from './record/share.js';
 import { createBridgeSource } from './sources/bridge.js';
 import { cleanTrack, isBrowserApp } from './sources/cleanTrack.js';
+import { createRemote } from './sync/remote.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('camCanvas');
@@ -48,7 +49,7 @@ const offsetLabelEl = $('offsetLabel');
 
 const BG = '#0b0d11';
 const DEFAULT_COLOR = 'rgb(60,72,92)';
-const FORMATS = { '9:16': { w: 720, h: 1280 }, '4:3': { w: 1280, h: 960 } };
+const FORMATS = { '9:16': { w: 720, h: 1280 }, '16:9': { w: 1280, h: 720 }, '4:3': { w: 1280, h: 960 } };
 const DEFAULT_FORMAT = '9:16';
 const DEFAULT_THEME = 'player-card';
 const KEY_THEME = 'lyriccam:theme';
@@ -81,6 +82,23 @@ let offset = readOffset();  // geser sinkron lirik (detik), clamp -10..10
 let currentKey = null;      // kunci lagu dari pemutar yang sedang aktif
 let loadedKey = null;       // kunci lagu yang lirik-nya termuat dari pemutar (null = bukan)
 const bridge = createBridgeSource();
+
+// ---------- mode output OBS (?output / ?obs) dan relay ke Chrome ----------
+const params = new URLSearchParams(location.search);
+const OUTPUT = params.has('output') || params.has('obs');
+const TRANSPARENT = OUTPUT && params.has('transparent');
+const FORMAT_PARAM = new Map([['9x16', '9:16'], ['16x9', '16:9'], ['4x3', '4:3']]);
+const urlTheme = THEMES.some((t) => t.id === params.get('theme')) ? params.get('theme') : null;
+const urlFormat = FORMAT_PARAM.get(params.get('format')) || null;
+const urlDepth = ['0', '1'].includes(params.get('depth')) ? params.get('depth') : null;
+const remote = createRemote();
+let pushTimer = 0;
+let cameraState = 'off';    // output: 'ok' | 'denied' | 'error' | 'off'
+let cameraLabel = '';
+
+function isFormat(f) {
+  return Object.prototype.hasOwnProperty.call(FORMATS, f);
+}
 
 function emptyTrack() {
   return { title: '', artist: '', duration: 0, art: null, color: DEFAULT_COLOR };
@@ -151,8 +169,12 @@ function lineProgress(lines, idx, t) {
 
 // Background: sumber video/foto (cover-fit), atau cover art diburamkan, atau warna gelap.
 function drawBackground(w, h) {
-  ctx.fillStyle = BG;
-  ctx.fillRect(0, 0, w, h);
+  if (TRANSPARENT) {
+    ctx.clearRect(0, 0, w, h);
+  } else {
+    ctx.fillStyle = BG;
+    ctx.fillRect(0, 0, w, h);
+  }
   if (source) {
     drawSource(ctx, source, w, h);
   } else if (track.art) {
@@ -289,7 +311,10 @@ btnClearSource.addEventListener('click', () => {
   setStatus('File dilepas. Lirik tetap tampil di canvas.');
 });
 
-chkDepth.addEventListener('change', maybeLoadSegmenter);
+chkDepth.addEventListener('change', () => {
+  maybeLoadSegmenter();
+  scheduleSettingsPush();
+});
 
 // ---------- sumber otomatis (helper bridge) ----------
 
@@ -346,6 +371,7 @@ function setOffset(v) {
   savePref(KEY_OFFSET, String(offset));
   offsetLabelEl.textContent = fmtOffset(offset);
   if (delta && clock && isFollowing()) clock.seek(clock.time + delta);
+  scheduleSettingsPush();
 }
 
 // Sinkron ke pemutar: target = posisi pemutar + offset.
@@ -568,6 +594,7 @@ seekEl.addEventListener('input', () => {
 
 // Spasi = play/pause, kecuali kalau fokus ada di input, tombol, atau select.
 document.addEventListener('keydown', (e) => {
+  if (OUTPUT) return;
   if (e.key !== ' ' && e.code !== 'Space') return;
   if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
   const el = e.target;
@@ -597,6 +624,7 @@ function setTheme(id, moveFocus = false) {
   savePref(KEY_THEME, theme.id);
   markRadio(themeButtons, 'theme', theme.id, moveFocus);
   maybeLoadSegmenter();
+  scheduleSettingsPush();
 }
 
 const formatButtons = Array.from(formatPicker.querySelectorAll('[data-format]'));
@@ -612,6 +640,7 @@ function setFormat(fmt, moveFocus = false) {
   stageEl.dataset.format = key;
   markRadio(formatButtons, 'format', key, moveFocus);
   savePref(KEY_FORMAT, key);
+  scheduleSettingsPush();
 }
 
 bindRadio(themePicker, themeButtons, 'theme', setTheme);
@@ -692,6 +721,131 @@ btnShare.addEventListener('click', async () => {
   }
 });
 
+// ---------- sinkron pengaturan & status (Chrome <-> output OBS) ----------
+
+// Pengaturan dari halaman kontrol. Digabung ke satu kiriman (150 ms) supaya init tidak kirim berkali-kali.
+// Di mode output tidak ada yang dikirim, supaya tidak terjadi gema.
+function scheduleSettingsPush() {
+  if (OUTPUT) return;
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(() => {
+    remote.pushSettings({
+      theme: theme.id,
+      format: stageEl.dataset.format,
+      depth: chkDepth.checked ? 1 : 0,
+      offset,
+      autoDetect: autoOn,
+      v: 1,
+    });
+  }, 150);
+}
+
+// Terapkan pengaturan dari Chrome. Parameter URL menang dan mengunci field tersebut.
+function applyRemote(s) {
+  if (!s || typeof s !== 'object') return;
+  if (!urlTheme && THEMES.some((t) => t.id === s.theme) && s.theme !== theme.id) setTheme(s.theme);
+  if (!urlFormat && isFormat(s.format) && s.format !== stageEl.dataset.format) setFormat(s.format);
+  if (urlDepth === null && (s.depth === 0 || s.depth === 1)) {
+    const want = s.depth === 1;
+    if (want !== chkDepth.checked) {
+      chkDepth.checked = want;
+      maybeLoadSegmenter();
+    }
+  }
+  if (typeof s.offset === 'number' && Number.isFinite(s.offset) && clampOffset(s.offset) !== offset) {
+    setOffset(s.offset);
+  }
+  if (typeof s.autoDetect === 'boolean' && s.autoDetect !== autoOn) setAuto(s.autoDetect);
+}
+
+function applyUrlOverrides() {
+  if (urlTheme) setTheme(urlTheme);
+  if (urlFormat) setFormat(urlFormat);
+  if (urlDepth !== null) {
+    chkDepth.checked = urlDepth === '1';
+    maybeLoadSegmenter();
+  }
+}
+
+function buildStatus() {
+  const seg = segmenter.ready ? 'ready' : segmenter.error ? 'error' : segLoading ? 'loading' : 'off';
+  const title = track.title ? (track.artist ? `${track.title} - ${track.artist}` : track.title) : '';
+  return {
+    camera: cameraState,
+    cameraLabel,
+    theme: theme.id,
+    format: stageEl.dataset.format,
+    segmenter: seg,
+    track: title,
+  };
+}
+
+// Mode output OBS: kamera jalan sendiri, pengaturan diikuti dari Chrome, status dikirim balik.
+async function startOutput() {
+  applyRemote(await remote.pullSettings());
+  applyUrlOverrides();
+  try {
+    const cam = await startCamera();
+    setSource(cam);
+    cameraState = 'ok';
+    cameraLabel = cam.label || '';
+  } catch (e) {
+    cameraState = e && (e.name === 'NotAllowedError' || e.name === 'SecurityError') ? 'denied' : 'error';
+  }
+  remote.pushStatus(buildStatus());
+  setInterval(async () => {
+    applyRemote(await remote.pullSettings());
+  }, 1000);
+  setInterval(() => {
+    remote.pushStatus(buildStatus());
+  }, 2000);
+}
+
+// Mode normal: tampilkan status output OBS dan URL-nya.
+function renderObsStatus(st, statusEl) {
+  let msg;
+  if (!st || Date.now() - st.at > 6000) {
+    msg = 'Belum ada output OBS yang aktif.';
+  } else {
+    const d = st.data;
+    let cam;
+    if (d.camera === 'ok') cam = d.cameraLabel || 'aktif';
+    else if (d.camera === 'denied') cam = 'ditolak, jalankan OBS lewat bridge/start-obs.cmd';
+    else if (d.camera === 'error') cam = 'gagal';
+    else cam = 'mati';
+    const themeLabel = (THEMES.find((x) => x.id === d.theme) || {}).label || d.theme;
+    msg = `Output OBS aktif. Kamera: ${cam}. Tema: ${themeLabel}.`;
+  }
+  if (statusEl.textContent !== msg) statusEl.textContent = msg;
+}
+
+function startObsPanel() {
+  const obsStatusEl = $('obsStatus');
+  const obsUrlEl = $('obsUrl');
+  const btnCopyObs = $('btnCopyObs');
+  obsUrlEl.value = `${location.origin}/?output`;
+  btnCopyObs.addEventListener('click', async () => {
+    let ok = false;
+    try {
+      await navigator.clipboard.writeText(obsUrlEl.value);
+      ok = true;
+    } catch {
+      obsUrlEl.select();
+      try {
+        ok = document.execCommand('copy');
+      } catch {
+        ok = false;
+      }
+    }
+    btnCopyObs.textContent = ok ? 'Tersalin' : 'Gagal menyalin';
+    setTimeout(() => { btnCopyObs.textContent = 'Salin URL'; }, 1500);
+  });
+  const poll = async () => renderObsStatus(await remote.pullStatus(), obsStatusEl);
+  poll();
+  setInterval(poll, 2000);
+  scheduleSettingsPush();
+}
+
 // ---------- init ----------
 
 setFormat(readPref(KEY_FORMAT, Object.keys(FORMATS), DEFAULT_FORMAT));
@@ -728,8 +882,10 @@ bridge.on('tick', (t) => {
   if (autoOn) onBridgeTick(t);
 });
 
-chkAuto.addEventListener('change', () => {
-  autoOn = chkAuto.checked;
+// Dipakai checkbox Deteksi otomatis dan juga pengaturan dari output OBS.
+function setAuto(on) {
+  autoOn = on;
+  chkAuto.checked = on;
   savePref(KEY_AUTO, autoOn ? '1' : '0');
   lyricsReq++; // batalkan hasil lirik otomatis yang masih jalan
   currentKey = null;
@@ -744,7 +900,10 @@ chkAuto.addEventListener('change', () => {
     bridgeHelpEl.hidden = true;
   }
   applyFollowLock();
-});
+  scheduleSettingsPush();
+}
+
+chkAuto.addEventListener('change', () => setAuto(chkAuto.checked));
 
 btnOffsetMinus.addEventListener('click', () => setOffset(offset - OFFSET_STEP));
 btnOffsetPlus.addEventListener('click', () => setOffset(offset + OFFSET_STEP));
@@ -759,4 +918,6 @@ if (autoOn) {
   bridgeHelpEl.hidden = true;
 }
 applyFollowLock();
+if (OUTPUT) startOutput();
+else startObsPanel();
 frame();

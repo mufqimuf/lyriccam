@@ -8,6 +8,9 @@
 #   GET http://localhost:8771/now-playing
 #   -> { ok, app, title, artist, album, durationSec, positionSec, playing, at }
 #      ok=false + reason kalau tidak ada yang diputar.
+#   GET/POST http://localhost:8771/settings       (relay pengaturan Chrome -> output OBS)
+#   GET/POST http://localhost:8771/output-status  (status output OBS -> Chrome)
+#   POST hanya dari origin yang diizinkan, body JSON maks 8 KB, disimpan di memori saja.
 #
 # Jalankan dengan Windows PowerShell 5.1 (powershell.exe), BUKAN pwsh 7:
 #   powershell -NoProfile -ExecutionPolicy Bypass -File lyricam-bridge.ps1
@@ -55,8 +58,11 @@ function Get-NowPlaying {
   $sessions = @($Manager.GetSessions())
   if (-not $sessions.Count) { return @{ ok = $false; reason = 'no-session' } }
 
-  # Utamakan sesi yang sedang Playing (4), lalu sesi pilihan Windows.
-  $session = $sessions | Where-Object { [int]$_.GetPlaybackInfo().PlaybackStatus -eq 4 } | Select-Object -First 1
+  # Utamakan sesi yang sedang Playing (4); kalau ada beberapa, aplikasi musik (Spotify dsb.)
+  # menang atas tab browser lain yang kebetulan memutar video. Lalu sesi pilihan Windows.
+  $playingSessions = @($sessions | Where-Object { [int]$_.GetPlaybackInfo().PlaybackStatus -eq 4 })
+  $session = $playingSessions | Where-Object { $_.SourceAppUserModelId -match 'spotify|music|deezer|tidal|foobar|musicbee|aimp|vlc' } | Select-Object -First 1
+  if (-not $session) { $session = $playingSessions | Select-Object -First 1 }
   if (-not $session) { $session = $Manager.GetCurrentSession() }
   if (-not $session) { $session = $sessions[0] }
 
@@ -87,6 +93,15 @@ function Get-NowPlaying {
   }
 }
 
+function Send-Json($res, [string]$json) {
+  $bytes = [Text.Encoding]::UTF8.GetBytes($json)
+  $res.ContentType = 'application/json; charset=utf-8'
+  $res.OutputStream.Write($bytes, 0, $bytes.Length)
+}
+
+# Penyimpanan kecil di memori untuk relay pengaturan Chrome <-> OBS.
+$script:Store = @{ '/settings' = $null; '/output-status' = $null }
+
 $listener = New-Object System.Net.HttpListener
 $listener.Prefixes.Add("http://localhost:$Port/")
 try { $listener.Start() } catch {
@@ -105,17 +120,37 @@ try {
       $res.Headers['Vary'] = 'Origin'
       # Chrome Private Network Access: halaman https publik boleh memanggil localhost
       $res.Headers['Access-Control-Allow-Private-Network'] = 'true'
-      $res.Headers['Access-Control-Allow-Methods'] = 'GET, OPTIONS'
+      $res.Headers['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS'
+      $res.Headers['Access-Control-Allow-Headers'] = 'Content-Type'
     }
     $res.Headers['Cache-Control'] = 'no-store'
+    $path = $req.Url.AbsolutePath
 
     if ($req.HttpMethod -eq 'OPTIONS') {
       $res.StatusCode = 204
-    } elseif ($req.Url.AbsolutePath -eq '/now-playing') {
+    } elseif ($path -eq '/now-playing') {
       try { $body = Get-NowPlaying } catch { $body = @{ ok = $false; reason = 'error'; error = "$($_.Exception.Message)" } }
-      $bytes = [Text.Encoding]::UTF8.GetBytes(($body | ConvertTo-Json -Compress))
-      $res.ContentType = 'application/json; charset=utf-8'
-      $res.OutputStream.Write($bytes, 0, $bytes.Length)
+      Send-Json $res ($body | ConvertTo-Json -Compress)
+    } elseif ($script:Store.ContainsKey($path)) {
+      # /settings: halaman kontrol (Chrome) -> halaman output (OBS)
+      # /output-status: halaman output (OBS) -> halaman kontrol (status kamera dsb.)
+      if ($req.HttpMethod -eq 'POST') {
+        if (-not ($origin -and $AllowedOrigins -contains $origin)) {
+          $res.StatusCode = 403
+        } else {
+          $reader = New-Object IO.StreamReader($req.InputStream, [Text.Encoding]::UTF8)
+          $text = $reader.ReadToEnd(); $reader.Close()
+          if ($text.Length -gt 8192) { $res.StatusCode = 413 }
+          else {
+            try { $null = $text | ConvertFrom-Json; $script:Store[$path] = @{ json = $text; at = [DateTimeOffset]::Now.ToUnixTimeMilliseconds() }; $res.StatusCode = 204 }
+            catch { $res.StatusCode = 400 }
+          }
+        }
+      } else {
+        $item = $script:Store[$path]
+        if ($item) { Send-Json $res ('{"ok":true,"at":' + $item.at + ',"data":' + $item.json + '}') }
+        else { Send-Json $res '{"ok":false,"reason":"empty"}' }
+      }
     } else {
       $res.StatusCode = 404
     }

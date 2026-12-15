@@ -38,6 +38,18 @@ LyricCam bisa baca lagu yang lagi diputar di Spotify desktop atau YouTube (Chrom
 
 Matiin "Deteksi otomatis" kalau mau nyari lirik manual (ada di "Cari lirik manual (opsional)").
 
+### Pakai di Discord/Zoom (OBS Virtual Camera)
+
+Biar lirik karaoke-nya bisa dipakai sebagai kamera di Discord atau Zoom:
+
+1. Jalanin `bridge/start-bridge.cmd` dulu (biarin jendelanya kebuka).
+2. Tutup OBS kalau lagi kebuka, terus buka lewat `bridge/start-obs.cmd`. File ini nambahin `--enable-media-stream` supaya Browser Source boleh pakai kamera.
+3. Tambah Browser Source dengan URL `http://localhost:8770/?output`. Kalau format 16:9, isi lebar 1280 dan tinggi 720. Kalau 9:16, pakai 720 x 1280.
+4. Pilih tema dan format di halaman biasa di Chrome. OBS ngikutin dalam sekitar 1 detik.
+5. Di OBS klik "Start Virtual Camera", terus pilih "OBS Virtual Camera" di Discord/Zoom.
+
+Catatan: kamera NVIDIA Broadcast otomatis dipilih kalau ada. Tab Chrome nggak wajib kebuka buat OBS, tapi ganti pengaturan tetap butuh halaman Chrome kebuka. Tambahin `?transparent` di URL kalau mau dipakai buat layering di atas sumber lain.
+
 ### Yang perlu lu tau jujur (belum ada / belum jalan)
 
 - **Auto-detect lagu dari PC lu — ADA lewat helper lokal di Windows** (lihat "Deteksi lagu otomatis" di atas). Tanpa helper, cari lirik manual tetap jalan.
@@ -137,6 +149,18 @@ LyricCam can read what's playing in Spotify desktop or YouTube (Chrome/Edge), an
 4. If lyrics are late or early, use the **-0.5 s** / **+0.5 s** buttons under **Sumber lagu**.
 
 Turn off "Deteksi otomatis" to search lyrics manually instead (under "Cari lirik manual (opsional)").
+
+### Use in Discord/Zoom (OBS Virtual Camera)
+
+To use the lyrics video as your camera in Discord or Zoom:
+
+1. Run `bridge/start-bridge.cmd` first. Leave the window open.
+2. Close OBS if it is open, then start it with `bridge/start-obs.cmd`. This file adds `--enable-media-stream` so the Browser Source may use the camera.
+3. Add a Browser Source with the URL `http://localhost:8770/?output`. For 16:9, set width 1280 and height 720. For 9:16, use 720 x 1280.
+4. Choose the theme and format in the normal page in Chrome. OBS follows within about 1 second.
+5. In OBS click "Start Virtual Camera", then pick "OBS Virtual Camera" in Discord/Zoom.
+
+Notes: the NVIDIA Broadcast camera is picked automatically when it exists. The Chrome tab does not need to stay open for OBS, but changing settings does need the Chrome page open. Add `?transparent` to the URL if you want to layer it over other sources.
 
 ### What you should know honestly (missing / not working yet)
 
