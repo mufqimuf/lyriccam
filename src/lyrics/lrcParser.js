@@ -25,9 +25,10 @@ export function parseLrc(lrcText) {
     while ((m = TIME_RE.exec(line)) !== null) {
       const min = parseInt(m[1], 10);
       const sec = parseInt(m[2], 10);
-      const fracStr = m[3] || '0';
-      // 2 digit = centisecond, 3 digit = millisecond
-      const frac = fracStr.length === 3 ? parseInt(fracStr, 10) : parseInt(fracStr, 10) * 10;
+      // 1 digit = tenths, 2 digit = hundredths, 3 digit = milliseconds.
+      // padEnd turns "5" into 500 ms, "20" into 200 ms, "123" stays 123 ms.
+      const fracStr = (m[3] || '0').padEnd(3, '0');
+      const frac = parseInt(fracStr, 10);
       stamps.push(min * 60 + sec + frac / 1000);
     }
     if (!stamps.length) continue;
@@ -48,4 +49,22 @@ export function parsePlain(plainText) {
   return plainText
     .split(/\r\n|\r|\n/)
     .map((t) => ({ time: null, text: t }));
+}
+
+// Estimasi waktu untuk lirik plain (tanpa timestamp): baris kosong dibuang, baris
+// pertama di 5% durasi, baris terakhir di 90%, sisanya dibagi rata.
+// duration <= 0 (tidak diketahui) -> pakai jumlah baris * 4 detik.
+export function estimateTimes(lines, duration) {
+  const items = (Array.isArray(lines) ? lines : [])
+    .map((l) => String(l && l.text != null ? l.text : '').trim())
+    .filter((text) => text.length > 0);
+  const n = items.length;
+  if (!n) return [];
+
+  const total = Number(duration) > 0 ? Number(duration) : n * 4;
+  const start = total * 0.05;
+  if (n === 1) return [{ time: start, text: items[0] }];
+
+  const end = total * 0.9;
+  return items.map((text, i) => ({ time: start + ((end - start) * i) / (n - 1), text }));
 }

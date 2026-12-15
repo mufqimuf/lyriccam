@@ -1,7 +1,0 @@
-127.0.0.1 - - [03/Dec/2026 10:26:19] "GET /index.html HTTP/1.1" 200 -
-127.0.0.1 - - [03/Dec/2026 10:26:19] "GET /src/main.js HTTP/1.1" 200 -
-127.0.0.1 - - [03/Dec/2026 10:26:19] "GET /src/camera/camera.js HTTP/1.1" 200 -
-127.0.0.1 - - [03/Dec/2026 10:26:19] "GET /src/lyrics/lrclib.js HTTP/1.1" 200 -
-127.0.0.1 - - [03/Dec/2026 10:26:19] "GET /src/lyrics/lrcParser.js HTTP/1.1" 200 -
-127.0.0.1 - - [03/Dec/2026 10:26:19] "GET /src/lyrics/karaoke.js HTTP/1.1" 200 -
-127.0.0.1 - - [03/Dec/2026 10:35:11] "GET /index.html HTTP/1.1" 200 -

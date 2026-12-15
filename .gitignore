@@ -1,0 +1,12 @@
+# Konteks internal agent — jangan ikut ter-publish
+# Repo lyricam PUBLIC, sedangkan .ai/ berisi state & handoff internal.
+.ai/
+
+# Log server lokal
+*.log
+
+# Node / OS
+node_modules/
+.env
+.DS_Store
+Thumbs.db

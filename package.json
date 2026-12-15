@@ -1,0 +1,10 @@
+{
+  "name": "lyricam",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node test/run_tests.mjs && node --test src/sources/sources.test.mjs",
+    "serve": "python -m http.server 8770"
+  }
+}
