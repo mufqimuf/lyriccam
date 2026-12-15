@@ -82,3 +82,41 @@ export function lyricWindow(lines, t, { before = 0, after = 3 } = {}) {
   const end = Math.min(lines.length, idx + after + 1);
   return { idx, lines: lines.slice(start, end) };
 }
+
+// Timing per kata untuk baris aktif (efek kata per kata).
+// Durasi baris = min(6, waktu baris berikutnya - waktu baris); baris terakhir 4 detik.
+// Kata berbagi 0.85*dur, proporsional terhadap panjang kata + 1 (spasi).
+// Return [{text, start, end}] dalam detik absolut; [] untuk idx < 0 atau teks kosong.
+export function wordTimings(lines, idx) {
+  if (!lines || idx == null || idx < 0 || idx >= lines.length) return [];
+  const line = lines[idx];
+  const words = String(line && line.text != null ? line.text : '').trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  const time = Number(line.time) || 0;
+  const next = idx + 1 < lines.length ? Number(lines[idx + 1].time) : NaN;
+  const raw = Number.isFinite(next) ? next - time : 4;
+  const dur = Math.min(6, Math.max(0, raw));
+  const span = 0.85 * dur;
+  const weights = words.map((w) => w.length + 1);
+  const total = weights.reduce((a, b) => a + b, 0);
+  const out = [];
+  let cursor = time;
+  words.forEach((text, i) => {
+    const len = span * (weights[i] / total);
+    out.push({ text, start: cursor, end: cursor + len });
+    cursor += len;
+  });
+  return out;
+}
+
+// Indeks kata terakhir dengan start <= t; -1 jika belum ada kata yang mulai.
+export function activeWordIndex(words, t) {
+  if (!words || !words.length || !(t >= words[0].start)) return -1;
+  let lo = 0, hi = words.length - 1, ans = -1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (words[mid].start <= t) { ans = mid; lo = mid + 1; }
+    else hi = mid - 1;
+  }
+  return ans;
+}

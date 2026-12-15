@@ -96,7 +96,7 @@ function textOf(line) {
 /* Theme 1: subtitle — big bottom line with progressive karaoke fill  */
 /* ------------------------------------------------------------------ */
 
-function renderSubtitle(ctx, w, h, text, progress, cfg, timeSec, reduced = false) {
+export function renderSubtitle(ctx, w, h, text, progress, cfg, timeSec, reduced = false) {
   if (!text) return;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -149,7 +149,7 @@ function renderSubtitle(ctx, w, h, text, progress, cfg, timeSec, reduced = false
 /* Theme 2: lyrics-wall — full-canvas lines behind the camera person   */
 /* ------------------------------------------------------------------ */
 
-function renderWall(ctx, w, h, activeLine, state, timeSec) {
+export function renderWall(ctx, w, h, activeLine, state, timeSec) {
   const cfg = state.cfg;
   // Keep the ORIGINAL line index with each entry, so the glow follows the active
   // index (not text equality: a repeated chorus line must not glow in every copy).

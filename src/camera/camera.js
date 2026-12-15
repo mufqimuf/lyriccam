@@ -1,5 +1,8 @@
-// camera.js — getUserMedia + render video ke <canvas> (layer bawah)
-export async function startCamera(canvas, { facingMode = 'user', idealW = 1280, idealH = 720, onFrame = null } = {}) {
+// camera.js — sumber video/foto: kamera (getUserMedia) atau file lokal.
+// Modul ini TIDAK menggambar dan TIDAK menjalankan rAF. Pemilik render loop ada di main.js.
+// Setiap sumber: { kind: 'camera' | 'file', el, mirror, stop() }.
+
+export async function startCamera({ facingMode = 'user', idealW = 1280, idealH = 720 } = {}) {
   const stream = await navigator.mediaDevices.getUserMedia({
     video: { facingMode, width: { ideal: idealW }, height: { ideal: idealH } },
     audio: false,
@@ -15,32 +18,72 @@ export async function startCamera(canvas, { facingMode = 'user', idealW = 1280, 
     await new Promise((res) => video.addEventListener('loadedmetadata', res, { once: true }));
   }
 
-  const ctx = canvas.getContext('2d');
-  let rafId = 0;
-
-  function draw() {
-    // mirror (front camera feel)
-    ctx.save();
-    ctx.translate(canvas.width, 0);
-    ctx.scale(-1, 1);
-    // cover-fit video ke canvas
-    const vw = video.videoWidth || canvas.width;
-    const vh = video.videoHeight || canvas.height;
-    const scale = Math.max(canvas.width / vw, canvas.height / vh);
-    const w = vw * scale, h = vh * scale;
-    ctx.drawImage(video, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h);
-    ctx.restore();
-    rafId = requestAnimationFrame(draw);
-    if (onFrame) onFrame(ctx, canvas);
-  }
-  draw();
-
   return {
+    kind: 'camera',
+    el: video,
+    mirror: true,
     stop() {
-      cancelAnimationFrame(rafId);
       for (const t of stream.getTracks()) t.stop();
+      video.srcObject = null;
     },
-    video,
-    stream,
   };
+}
+
+export async function fileSource(file) {
+  const type = (file && file.type) || '';
+  const url = URL.createObjectURL(file);
+  try {
+    if (type.startsWith('video/')) {
+      const video = document.createElement('video');
+      video.muted = true;
+      video.loop = true;
+      video.playsInline = true;
+      video.src = url;
+      await video.play();
+      return {
+        kind: 'file',
+        el: video,
+        mirror: false,
+        stop() {
+          video.pause();
+          URL.revokeObjectURL(url);
+        },
+      };
+    }
+    if (type.startsWith('image/')) {
+      const img = new Image();
+      img.src = url;
+      await img.decode();
+      return {
+        kind: 'file',
+        el: img,
+        mirror: false,
+        stop() {
+          URL.revokeObjectURL(url);
+        },
+      };
+    }
+    throw new Error('Pilih file video atau foto.');
+  } catch (err) {
+    URL.revokeObjectURL(url);
+    throw err;
+  }
+}
+
+// Cover-fit gambar sumber ke kotak (0,0,w,h). Cermin horizontal jika src.mirror.
+export function drawSource(ctx, src, w, h) {
+  if (!src || !src.el) return;
+  const el = src.el;
+  const sw = el.videoWidth || el.naturalWidth || 0;
+  const sh = el.videoHeight || el.naturalHeight || 0;
+  if (!sw || !sh) return;
+  const scale = Math.max(w / sw, h / sh);
+  const dw = sw * scale, dh = sh * scale;
+  ctx.save();
+  if (src.mirror) {
+    ctx.translate(w, 0);
+    ctx.scale(-1, 1);
+  }
+  ctx.drawImage(el, (w - dw) / 2, (h - dh) / 2, dw, dh);
+  ctx.restore();
 }
