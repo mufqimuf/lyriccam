@@ -1,18 +1,21 @@
-// main.js: wiring UI (kamera, cari lirik, karaoke clock, tema, rekam, share).
-// Satu pemilik render loop: kalau kamera nyala, startCamera() yang jalankan rAF
-// dan memanggil drawLyrics() lewat onFrame; kalau tidak, fallback loop yang
-// menggambar background gelap + lirik. Tidak pernah dua loop sekaligus.
-import { startCamera } from './camera/camera.js';
+// main.js: wiring UI (sumber video/foto, cari lirik, karaoke clock, tema, format, rekam, share).
+// Satu pemilik render loop: frame() jalan terus lewat rAF. Tiap frame: background,
+// theme.drawBack, orang di depan (opsional), theme.drawFront.
+import { startCamera, fileSource, drawSource } from './camera/camera.js';
 import { fetchLyrics } from './lyrics/lrclib.js';
 import { parseLrc, estimateTimes } from './lyrics/lrcParser.js';
-import { KaraokeClock, activeLineIndex } from './lyrics/karaoke.js';
-import { createMotion } from './render/motion.js';
+import { KaraokeClock, activeLineIndex, wordTimings, activeWordIndex } from './lyrics/karaoke.js';
+import { fetchArtwork } from './lyrics/artwork.js';
+import { createSegmenter } from './render/segment.js';
+import { THEMES, getTheme } from './render/themes/index.js';
+import { drawCover } from './render/draw.js';
 import { Recorder } from './record/recorder.js';
 import { Share } from './record/share.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('camCanvas');
 const ctx = canvas.getContext('2d');
+const stageEl = $('stage');
 const hint = $('hint');
 const statusEl = $('status');
 const clockEl = $('clock');
@@ -25,6 +28,10 @@ const inDuration = $('inDuration');
 const btnSearch = $('btnSearch');
 const btnPlay = $('btnPlay');
 const themePicker = $('themePicker');
+const formatPicker = $('formatPicker');
+const chkDepth = $('chkDepth');
+const fileInput = $('fileSource');
+const btnClearSource = $('btnClearSource');
 const btnCamera = $('btnCamera');
 const btnRecord = $('btnRecord');
 const btnShare = $('btnShare');
@@ -32,22 +39,34 @@ const recBadge = $('recBadge');
 const recTimeEl = $('recTime');
 
 const BG = '#0b0d11';
-const motion = createMotion({ theme: 'subtitle' });
+const DEFAULT_COLOR = 'rgb(60,72,92)';
+const FORMATS = { '9:16': { w: 720, h: 1280 }, '4:3': { w: 1280, h: 960 } };
+const DEFAULT_FORMAT = '9:16';
+const DEFAULT_THEME = 'player-card';
+const KEY_THEME = 'lyriccam:theme';
+const KEY_FORMAT = 'lyriccam:format';
+
 const reduceQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
-motion.setReducedMotion(reduceQuery.matches);
-reduceQuery.addEventListener('change', (e) => motion.setReducedMotion(e.matches));
+const segmenter = createSegmenter();
 
 let state = { lines: [], synced: false, duration: 0 };
 let clock = null;
-let camera = null;
-let fallbackRaf = 0;
-let fallbackOn = false;
+let source = null;          // { kind, el, mirror, stop() } atau null
+let track = emptyTrack();
+let theme = getTheme(DEFAULT_THEME);
+let curIdx = -2;            // baris yang kata-katanya sudah dihitung (-2 = belum)
+let curWords = [];
+let segLoading = false;
 let uiPlaying = false;
 let recording = false;
 let recTimer = 0;
 let recStart = 0;
 let lastBlob = null;
 let lastName = '';
+
+function emptyTrack() {
+  return { title: '', artist: '', duration: 0, art: null, color: DEFAULT_COLOR };
+}
 
 function fmtTime(sec) {
   const s = Math.max(0, Math.floor(Number(sec) || 0));
@@ -64,6 +83,45 @@ function updateClockText(t) {
   clockEl.textContent = `${fmtTime(t)} / ${fmtTime(state.duration)}`;
 }
 
+function readPref(key, valid, fallback) {
+  try {
+    const v = localStorage.getItem(key);
+    return valid.includes(v) ? v : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function savePref(key, value) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    /* penyimpanan diblokir: abaikan */
+  }
+}
+
+// Radio group helpers (role=radio + panah kiri/kanan/atas/bawah).
+function markRadio(buttons, key, value, moveFocus = false) {
+  for (const b of buttons) {
+    const on = b.dataset[key] === value;
+    b.setAttribute('aria-checked', String(on));
+    b.tabIndex = on ? 0 : -1;
+    if (on && moveFocus) b.focus();
+  }
+}
+
+function bindRadio(group, buttons, key, pick) {
+  buttons.forEach((b) => b.addEventListener('click', () => pick(b.dataset[key], false)));
+  group.addEventListener('keydown', (e) => {
+    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
+    e.preventDefault();
+    const cur = Math.max(0, buttons.findIndex((b) => b.getAttribute('aria-checked') === 'true'));
+    const step = (e.key === 'ArrowLeft' || e.key === 'ArrowUp') ? -1 : 1;
+    const next = (cur + step + buttons.length) % buttons.length;
+    pick(buttons[next].dataset[key], true);
+  });
+}
+
 // ---------- render ----------
 
 function lineProgress(lines, idx, t) {
@@ -73,13 +131,31 @@ function lineProgress(lines, idx, t) {
   return Math.max(0, Math.min(1, (t - cur) / Math.max(0.5, next - cur)));
 }
 
-// Gambar lirik ke ctx. Dipakai oleh camera onFrame dan fallback loop.
-function drawLyrics(c) {
+// Background: sumber video/foto (cover-fit), atau cover art diburamkan, atau warna gelap.
+function drawBackground(w, h) {
+  ctx.fillStyle = BG;
+  ctx.fillRect(0, 0, w, h);
+  if (source) {
+    drawSource(ctx, source, w, h);
+  } else if (track.art) {
+    ctx.save();
+    ctx.filter = 'blur(40px) brightness(0.45)';
+    drawCover(ctx, track.art, -40, -40, w + 80, h + 80);
+    ctx.restore();
+  }
+}
+
+function frame() {
+  requestAnimationFrame(frame);
+  const w = canvas.width;
+  const h = canvas.height;
   const t = clock ? clock.time : 0;
   const lines = state.lines;
   const idx = activeLineIndex(lines, t);
-  motion.setLines(lines, idx);
-  motion.render(c, idx >= 0 ? lines[idx] : null, lineProgress(lines, idx, t), t);
+  if (idx !== curIdx) {
+    curIdx = idx;
+    curWords = idx >= 0 ? wordTimings(lines, idx) : [];
+  }
 
   // Deteksi clock yang berhenti sendiri di akhir lagu (tidak ada onTick saat itu).
   const playing = Boolean(clock && clock.playing);
@@ -87,63 +163,82 @@ function drawLyrics(c) {
     updatePlayButton();
     updateClockText(t);
   }
-}
 
-function drawFrame(c) {
-  if (!camera) {
-    c.fillStyle = BG;
-    c.fillRect(0, 0, canvas.width, canvas.height);
-  }
-  drawLyrics(c);
-}
-
-function startFallback() {
-  if (fallbackOn || camera) return;
-  fallbackOn = true;
-  const loop = () => {
-    if (!fallbackOn) return;
-    drawFrame(ctx);
-    fallbackRaf = requestAnimationFrame(loop);
+  const f = {
+    w,
+    h,
+    u: Math.min(w, h) / 100,
+    t,
+    lines,
+    idx,
+    line: idx >= 0 ? lines[idx] : null,
+    progress: lineProgress(lines, idx, t),
+    words: curWords,
+    wordIdx: activeWordIndex(curWords, t),
+    track,
+    playing,
+    reduced: reduceQuery.matches,
+    hasSource: Boolean(source),
   };
-  loop();
+
+  drawBackground(w, h);
+  theme.drawBack(ctx, f);
+  if (theme.depth && chkDepth.checked && source && segmenter.ready) {
+    segmenter.drawPerson(ctx, source, w, h, performance.now());
+  }
+  theme.drawFront(ctx, f);
 }
 
-function stopFallback() {
-  if (!fallbackOn) return;
-  fallbackOn = false;
-  cancelAnimationFrame(fallbackRaf);
-  fallbackRaf = 0;
-}
-
-// ---------- kamera ----------
+// ---------- sumber: kamera / file ----------
 
 function setCameraButton(on) {
   btnCamera.textContent = on ? 'Matikan kamera' : 'Nyalakan kamera';
   btnCamera.setAttribute('aria-pressed', String(on));
 }
 
+function syncHint() {
+  hint.hidden = Boolean(source) || state.lines.length > 0;
+}
+
+// Satu sumber aktif. Mengganti sumber menghentikan yang lama.
+function setSource(next) {
+  const prev = source;
+  source = next;
+  if (prev && prev !== next) prev.stop();
+  setCameraButton(Boolean(next && next.kind === 'camera'));
+  btnClearSource.hidden = !(next && next.kind === 'file');
+  syncHint();
+  maybeLoadSegmenter();
+}
+
+// Model pemisah orang dimuat sekali, saat dibutuhkan (ada sumber + tema depth + checkbox).
+function maybeLoadSegmenter() {
+  if (segLoading || segmenter.ready || segmenter.error) return;
+  if (!chkDepth.checked || !source || !theme.depth) return;
+  segLoading = true;
+  setStatus('Memuat model pemisah orang...');
+  segmenter.load().then(() => {
+    segLoading = false;
+    if (segmenter.ready) setStatus('Siap.');
+    else setStatus('Efek orang di depan tidak tersedia di browser ini.', 'warn');
+  });
+}
+
 btnCamera.addEventListener('click', async () => {
-  if (camera) {
-    camera.stop();
-    camera = null;
-    setCameraButton(false);
-    startFallback();
+  if (source && source.kind === 'camera') {
+    setSource(null);
     setStatus('Kamera dimatikan. Lirik tetap tampil di canvas.');
     return;
   }
   btnCamera.disabled = true;
   setStatus('Meminta izin kamera...');
   try {
-    camera = await startCamera(canvas, { onFrame: drawLyrics });
-    stopFallback();
-    hint.hidden = true;
-    setCameraButton(true);
+    const cam = await startCamera();
+    setSource(cam);
     setStatus(state.lines.length
       ? 'Kamera aktif. Tekan Putar untuk mulai.'
       : 'Kamera aktif. Cari lirik lalu tekan Putar.');
   } catch (e) {
-    camera = null;
-    startFallback();
     if (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) {
       setStatus('Kamera ditolak. Izinkan akses kamera di browser, atau lanjut tanpa kamera.', 'err');
     } else {
@@ -154,10 +249,38 @@ btnCamera.addEventListener('click', async () => {
   }
 });
 
+fileInput.addEventListener('change', async () => {
+  const file = fileInput.files && fileInput.files[0];
+  fileInput.value = ''; // supaya file yang sama bisa dipilih lagi
+  if (!file) return;
+  setStatus('Memuat file...');
+  try {
+    const src = await fileSource(file);
+    setSource(src);
+    setStatus(state.lines.length
+      ? 'File aktif. Tekan Putar untuk mulai.'
+      : 'File aktif. Cari lirik lalu tekan Putar.');
+  } catch (e) {
+    setStatus(`Gagal memuat file: ${e && e.message ? e.message : e}`, 'err');
+  }
+});
+
+btnClearSource.addEventListener('click', () => {
+  if (!source || source.kind !== 'file') return;
+  setSource(null);
+  setStatus('File dilepas. Lirik tetap tampil di canvas.');
+});
+
+chkDepth.addEventListener('change', maybeLoadSegmenter);
+
 // ---------- lirik ----------
 
-function setLyrics(lines, synced, total, metaText) {
+function setLyrics(lines, synced, total, metaText, trackInfo = null) {
   state = { lines, synced, duration: total };
+  curIdx = -2; // paksa hitung ulang kata
+  track = trackInfo
+    ? { title: trackInfo.title, artist: trackInfo.artist, duration: total, art: null, color: DEFAULT_COLOR }
+    : emptyTrack();
   if (!clock) {
     clock = new KaraokeClock({ duration: total, onTick });
   } else {
@@ -173,6 +296,15 @@ function setLyrics(lines, synced, total, metaText) {
   trackMetaEl.textContent = metaText;
   if (hasLyrics) hint.hidden = true;
   updatePlayButton();
+}
+
+// Cover album diambil setelah lirik tampil (tidak menahan lirik).
+function loadArtwork(target, artist, title) {
+  fetchArtwork(artist, title).then((art) => {
+    if (!art || track !== target) return;
+    target.art = art.image;
+    target.color = art.color;
+  });
 }
 
 function resetPlayback() {
@@ -223,11 +355,16 @@ searchForm.addEventListener('submit', async (ev) => {
     }
 
     const total = trackDuration || lines[lines.length - 1].time + 8;
+    const trackInfo = {
+      title: (res.track && res.track.trackName) || title,
+      artist: (res.track && res.track.artistName) || artist,
+    };
     const label = res.track
       ? `${res.track.artistName || artist} - ${res.track.trackName || title}`
       : `${artist} - ${title}`;
     setLyrics(lines, synced, total,
-      `${label} | sumber: ${res.source} | ${synced ? 'synced' : 'estimasi'}`);
+      `${label} | sumber: ${res.source} | ${synced ? 'synced' : 'estimasi'}`, trackInfo);
+    loadArtwork(track, trackInfo.artist, trackInfo.title);
 
     if (synced) {
       setStatus(`Lirik synced ditemukan (${lines.length} baris). Tekan Putar untuk mulai.`);
@@ -282,30 +419,43 @@ document.addEventListener('keydown', (e) => {
   togglePlay();
 });
 
-// ---------- tema ----------
+// ---------- tema & format ----------
 
-const themeButtons = Array.from(themePicker.querySelectorAll('[data-theme]'));
-
-function setTheme(name, moveFocus = false) {
-  motion.setStyle(name);
-  for (const b of themeButtons) {
-    const on = b.dataset.theme === name;
-    b.setAttribute('aria-checked', String(on));
-    b.tabIndex = on ? 0 : -1;
-    if (on && moveFocus) b.focus();
-  }
+const themeButtons = [];
+for (const th of THEMES) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.setAttribute('role', 'radio');
+  b.dataset.theme = th.id;
+  b.textContent = th.label;
+  themePicker.appendChild(b);
+  themeButtons.push(b);
 }
 
-themeButtons.forEach((b) => b.addEventListener('click', () => setTheme(b.dataset.theme)));
+function setTheme(id, moveFocus = false) {
+  theme = getTheme(id);
+  savePref(KEY_THEME, theme.id);
+  markRadio(themeButtons, 'theme', theme.id, moveFocus);
+  maybeLoadSegmenter();
+}
 
-themePicker.addEventListener('keydown', (e) => {
-  if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
-  e.preventDefault();
-  const cur = Math.max(0, themeButtons.findIndex((b) => b.getAttribute('aria-checked') === 'true'));
-  const step = (e.key === 'ArrowLeft' || e.key === 'ArrowUp') ? -1 : 1;
-  const next = (cur + step + themeButtons.length) % themeButtons.length;
-  setTheme(themeButtons[next].dataset.theme, true);
-});
+const formatButtons = Array.from(formatPicker.querySelectorAll('[data-format]'));
+
+function setFormat(fmt, moveFocus = false) {
+  if (recording) {
+    setStatus('Hentikan rekam dulu untuk mengganti format.', 'warn');
+    return;
+  }
+  const key = FORMATS[fmt] ? fmt : DEFAULT_FORMAT;
+  canvas.width = FORMATS[key].w;
+  canvas.height = FORMATS[key].h;
+  stageEl.dataset.format = key;
+  markRadio(formatButtons, 'format', key, moveFocus);
+  savePref(KEY_FORMAT, key);
+}
+
+bindRadio(themePicker, themeButtons, 'theme', setTheme);
+bindRadio(formatPicker, formatButtons, 'format', setFormat);
 
 // ---------- rekam & share ----------
 
@@ -384,10 +534,11 @@ btnShare.addEventListener('click', async () => {
 
 // ---------- init ----------
 
-setTheme('subtitle');
+setFormat(readPref(KEY_FORMAT, Object.keys(FORMATS), DEFAULT_FORMAT));
+setTheme(readPref(KEY_THEME, THEMES.map((t) => t.id), DEFAULT_THEME));
 setCameraButton(false);
 setRecordButton(false);
 updatePlayButton();
 updateClockText(0);
-startFallback();
 setStatus('Siap.');
+frame();

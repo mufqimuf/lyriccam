@@ -216,6 +216,61 @@
     font-weight: 600;
   }
 
+  /* format stage: 9:16 (default) atau 4:3 */
+  #stage[data-format="9:16"] {
+    width: min(100%, calc((100dvh - 120px) * 9 / 16));
+    aspect-ratio: 9 / 16;
+    margin-inline: auto;
+  }
+  #stage[data-format="4:3"] { aspect-ratio: 4 / 3; }
+  #formatPicker { margin-top: 10px; }
+
+  .check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 12px;
+    font-size: 13px;
+    color: var(--fg);
+    cursor: pointer;
+  }
+  .check input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
+
+  /* label yang tampil seperti tombol (untuk input file) */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 40px;
+    padding: 0 14px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface-2);
+    color: var(--fg);
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.15s;
+  }
+  .btn:hover { background: #222736; }
+  .row > .btn { flex: 1 1 auto; }
+  .row + .row { margin-top: 8px; }
+  #fileSource:focus-visible + .btn {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
   .status {
     min-height: 40px;
     margin: 12px 0 0;
@@ -251,8 +306,8 @@
     </header>
 
     <main>
-      <div class="stage" id="stage">
-        <canvas id="camCanvas" width="1280" height="960" aria-label="Pratinjau kamera dengan lirik"></canvas>
+      <div class="stage" id="stage" data-format="9:16">
+        <canvas id="camCanvas" width="720" height="1280" aria-label="Pratinjau kamera dengan lirik"></canvas>
         <div class="hint" id="hint">Nyalakan kamera atau cari lagu untuk mulai.</div>
         <div class="rec" id="recBadge" hidden>
           <span class="rec-dot" aria-hidden="true"></span>
@@ -292,10 +347,16 @@
 
         <section class="sec" aria-labelledby="secTampilan">
           <h2 id="secTampilan">Tampilan</h2>
-          <div class="seg" id="themePicker" role="radiogroup" aria-label="Tema tampilan">
-            <button type="button" role="radio" aria-checked="true" data-theme="subtitle">Subtitle</button>
-            <button type="button" role="radio" aria-checked="false" data-theme="lyrics-wall">Lyrics wall</button>
+          <div class="seg" id="themePicker" role="radiogroup" aria-label="Tema tampilan"></div>
+          <div class="seg" id="formatPicker" role="radiogroup" aria-label="Format video">
+            <button type="button" role="radio" aria-checked="true" data-format="9:16">9:16 TikTok</button>
+            <button type="button" role="radio" aria-checked="false" data-format="4:3">4:3</button>
           </div>
+          <label class="check" for="chkDepth">
+            <input id="chkDepth" type="checkbox" checked />
+            <span>Orang di depan lirik</span>
+          </label>
+          <p class="meta">Butuh kamera atau video. Model dimuat sekali (sekitar 10 MB).</p>
         </section>
 
         <section class="sec" aria-labelledby="secKamera">
@@ -304,6 +365,11 @@
             <button id="btnCamera" type="button" aria-pressed="false">Nyalakan kamera</button>
             <button id="btnRecord" type="button" aria-pressed="false">Rekam</button>
             <button id="btnShare" type="button" disabled>Bagikan video</button>
+          </div>
+          <div class="row">
+            <input id="fileSource" class="visually-hidden" type="file" accept="video/*,image/*" />
+            <label class="btn" for="fileSource">Pakai video/foto</label>
+            <button id="btnClearSource" type="button" hidden>Lepas file</button>
           </div>
         </section>
 

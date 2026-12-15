@@ -1,5 +1,6 @@
 import { parseLrc, parsePlain, estimateTimes } from '../src/lyrics/lrcParser.js';
-import { KaraokeClock, activeLineIndex, lyricWindow } from '../src/lyrics/karaoke.js';
+import { KaraokeClock, activeLineIndex, lyricWindow, wordTimings, activeWordIndex } from '../src/lyrics/karaoke.js';
+import { itunesUrl, bigArt } from '../src/lyrics/artwork.js';
 import { fetchLyrics } from '../src/lyrics/lrclib.js';
 
 const assert = (cond, msg) => { if (!cond) { console.error('FAIL:', msg); process.exitCode = 1; } else console.log('ok:', msg); };
@@ -34,6 +35,26 @@ assert(activeLineIndex(lines, 4.5) === 0, 't in line0 -> idx 0');
 assert(activeLineIndex(lines, 100) === 4, 'after last -> last idx');
 const win = lyricWindow(lines, 4.5, { after: 2 });
 assert(win.idx === 0 && win.lines.length === 3, 'window: active + next 2');
+
+// --- wordTimings / activeWordIndex ---
+const wl = [{ time: 10, text: 'hello big world' }, { time: 12, text: 'next line here' }, { time: 30, text: 'last one' }];
+const w0 = wordTimings(wl, 0);
+assert(w0.length === 3 && w0[0].text === 'hello', 'wordTimings: 3 words, text kept');
+assert(Math.abs(w0[0].start - 10) < 1e-9, 'wordTimings: first start == line time');
+assert(w0.every((w, i) => i === 0 || (w0[i - 1].end <= w.start + 1e-9 && w.start <= w.end)), 'wordTimings: monotonic');
+assert(w0[w0.length - 1].end <= 10 + 0.85 * 2 + 1e-9, 'wordTimings: last end <= time + 0.85*dur (dur=2)');
+const w2 = wordTimings(wl, 2);
+assert(Math.abs(w2[w2.length - 1].end - (30 + 0.85 * 4)) < 1e-9, 'wordTimings: last line uses 4s');
+assert(wordTimings(wl, -1).length === 0, 'wordTimings: idx -1 -> []');
+assert(wordTimings([{ time: 1, text: '   ' }], 0).length === 0, 'wordTimings: empty text -> []');
+assert(activeWordIndex(w0, 9) === -1, 'activeWordIndex: before first -> -1');
+assert(activeWordIndex(w0, w0[1].start) === 1, 'activeWordIndex: at word 1 start -> 1');
+assert(activeWordIndex(w0, 999) === 2, 'activeWordIndex: after all -> last');
+assert(activeWordIndex([], 5) === -1, 'activeWordIndex: empty -> -1');
+
+// --- artwork helpers ---
+assert(itunesUrl('Coldplay', 'Fix You') === 'https://itunes.apple.com/search?term=Coldplay%20Fix%20You&entity=song&limit=1', 'itunesUrl encodes artist + title');
+assert(bigArt('https://x/y/100x100bb.jpg') === 'https://x/y/600x600bb.jpg', 'bigArt replaces 100x100bb');
 
 // --- clock (async) ---
 await new Promise((done) => {
