@@ -17,13 +17,24 @@ LyricCam itu web app buat karaoke sederhana: kamera lu nyala, terus lirik lagu y
 
 Project ini gw buat sebagai **project belajar** — bukan produk. Jadi jangan heran kalau fiturnya masih basic, itu memang disengaja. Konsepnya "kamera nyala + motion graphic lirik + sync lagu", di-execute seminimal mungkin tapi tetap beneran jalan.
 
-**Live demo:** https://lyricam.agenticindonesia.run.place
+**Live demo:** https://lyricam.agenticindonesia.run.place (catatan: demo live belum diupdate ke versi di bawah, jalanin lokal buat nyobain semua fitur baru)
+
+### Yang baru (Desember 2026)
+
+- **7 tema lirik yang bisa diganti:** Kartu player (kayak "now playing" + cover album), Melayang 3D, Kartu kaca, Kata per kata, Neon glow, Subtitle, Lyrics wall. Gayanya ngikutin template lirik CapCut/TikTok.
+- **Orang di depan lirik:** badan lu dipotong otomatis (MediaPipe selfie segmenter) terus ditaruh di depan tulisan, jadi efeknya kayak berdiri di depan kartu/lirik.
+- **Cover album otomatis** dari iTunes Search API, dipakai buat kartu player dan background blur kalau kamera mati.
+- **Deteksi lagu otomatis** dari Spotify desktop / YouTube lewat helper Windows. Lirik dicari sendiri dan jamnya ngikutin posisi pemutar. Cari lirik manual sekarang opsional.
+- **Pakai sebagai kamera di Discord/Zoom** lewat OBS Virtual Camera (halaman `?output`). Pengaturan di Chrome otomatis kesalin ke OBS, kamera NVIDIA Broadcast dipilih otomatis.
+- **Format baru:** 9:16 TikTok, 16:9 Discord, 4:3.
+- **UI dirombak:** panel kontrol baru, status jelas (loading / error / kosong), dukung reduced motion.
+- **Bug yang dibenerin:** lirik dobel (DOM + canvas), loop kamera dobel, rekaman macet kalau gagal start, lirik polos nampilin baris terakhir, timestamp LRC 1 digit salah parse, ekstensi file share selalu `.webm`, glow chorus nyala di semua baris yang sama, Enter buat cari belum jalan.
 
 ### Cara pakai (3 langkah, ga perlu ribet)
 
 1. Buka demo-nya, klik **"Nyalakan kamera"** (butuh izin kamera di browser — wajib HTTPS)
 2. Isi nama artis + judul lagu, misal `nosstress` + `pegang tanganku`, klik **"Cari lirik"**
-3. Klik **Putar** — lirik bakal nyala karaoke-style di atas kamera lu. Mau lebih epic, ganti tema di bagian **Tampilan** (Subtitle / Lyrics wall)
+3. Klik **Putar** — lirik bakal nyala karaoke-style di atas kamera lu. Mau lebih epic, ganti tema di bagian **Tampilan** (7 pilihan)
 
 Rekam hasilnya pakai tombol **Rekam**, stop buat selesai — video-nya bakal otomatis ke-download (WebM di Chrome/Firefox, MP4 di Safari). Tombol **Bagikan video** buat langsung share ke WA/IG/mobile share sheet.
 
@@ -48,7 +59,9 @@ Biar lirik karaoke-nya bisa dipakai sebagai kamera di Discord atau Zoom:
 4. Pilih tema dan format di halaman biasa di Chrome. OBS ngikutin dalam sekitar 1 detik.
 5. Di OBS klik "Start Virtual Camera", terus pilih "OBS Virtual Camera" di Discord/Zoom.
 
-Catatan: kamera NVIDIA Broadcast otomatis dipilih kalau ada. Tab Chrome nggak wajib kebuka buat OBS, tapi ganti pengaturan tetap butuh halaman Chrome kebuka. Tambahin `?transparent` di URL kalau mau dipakai buat layering di atas sumber lain.
+Catatan: kamera NVIDIA Broadcast otomatis dipilih kalau ada. Bagian **Output OBS** di panel Chrome nunjukin status kamera di OBS (misalnya "ditolak" kalau OBS belum dibuka pakai `start-obs.cmd`). Tab Chrome nggak wajib kebuka buat OBS, tapi ganti pengaturan tetap butuh halaman Chrome kebuka. Tambahin `?transparent` di URL kalau mau dipakai buat layering di atas sumber lain.
+
+Kalau di preview Discord lirik lu kelihatan kebalik, itu normal: Discord nge-mirror preview kamera lu sendiri, orang lain tetap lihat tulisan normal. Di Zoom bisa dimatiin lewat Settings, Video, "Mirror my video".
 
 ### Yang perlu lu tau jujur (belum ada / belum jalan)
 
@@ -70,7 +83,10 @@ Ide utamanya: **tetep bisa auto-detect lagu di PC orang yang buka, walau app-nya
 - Vanilla JS + ES modules, tanpa framework, tanpa build step — tinggal serve `index.html` lewat HTTP server
 - Kamera: `getUserMedia`, composite di `<canvas>` (layer bawah), motion graphic lirik di atasnya
 - Lirik: [LRCLIB](https://lrclib.net) — gratis, no API key, time-synced LRC format (fallback ke lyrics.ovh kalau LRCLIB gagal)
-- Motion graphic: 2 tema canvas — "Subtitle" (baris besar di bawah, karaoke fill warna mint progresif) dan "Lyrics wall" (beberapa baris sebagai background glow, kamera di depannya)
+- Motion graphic: 7 tema canvas 2D (`src/render/themes/`), tiap tema punya layer belakang dan depan, orangnya digambar di tengah
+- Segmentasi orang: MediaPipe tasks-vision (di-load lazy dari CDN, cuma kalau "Orang di depan lirik" nyala)
+- Cover album: iTunes Search API
+- Deteksi lagu: helper PowerShell (`bridge/`) baca Windows media session (SMTC), diserve di `localhost:8771`
 - Recording: `canvas.captureStream()` + `MediaRecorder` → WebM/MP4
 - Share: Web Share API + fallback download otomatis
 - Deploy: statis, diserve pakai Caddy di VPS (demo-nya live di [lyricam.agenticindonesia.run.place](https://lyricam.agenticindonesia.run.place))
@@ -87,16 +103,25 @@ lyriccam/
 │   │   ├── lrclib.js       # client LRCLIB + cache + fallback lyrics.ovh
 │   │   ├── lrcParser.js    # parse LRC → [{time, text}]
 │   │   └── karaoke.js      # playback clock + pencarian baris aktif
-│   ├── render/motion.js    # 2 tema motion graphic (subtitle / lyrics-wall)
+│   │   └── artwork.js      # cover album dari iTunes
+│   ├── render/
+│   │   ├── themes/         # 7 tema lirik (playerCard, float3d, glass, wordPop, neon, subtitle, wall)
+│   │   ├── draw.js         # helper gambar (teks, kartu, kontrol)
+│   │   ├── segment.js      # potong orang (MediaPipe)
+│   │   └── motion.js       # warna karaoke + reduced motion
 │   ├── record/
 │   │   ├── recorder.js     # captureStream + MediaRecorder → WebM/MP4
 │   │   └── share.js        # Web Share API + fallback download
-│   └── sources/            # modul sumber audio (belum ke-wire penuh ke UI)
-│       ├── youtube.js      # wrapper YouTube IFrame API (hidden player)
-│       ├── spotify.js      # Spotify Web API now-playing poller + OAuth PKCE
-│       ├── manual.js       # input manual artis/judul/durasi
-│       └── sourceManager.js# interface umum + offset calibration
-└── test/                   # unit tests (node test/run_tests.mjs)
+│   ├── sources/
+│   │   ├── bridge.js       # baca lagu yang diputar dari helper lokal
+│   │   ├── cleanTrack.js   # rapihin judul YouTube (Official Video, VEVO, feat.)
+│   │   └── ...             # youtube/spotify/manual (eksperimen lama)
+│   └── sync/remote.js      # sinkron pengaturan Chrome ke output OBS
+├── bridge/
+│   ├── start-bridge.cmd    # jalanin helper deteksi lagu (Windows)
+│   ├── lyricam-bridge.ps1  # helper: /now-playing, /settings, /output-status
+│   └── start-obs.cmd       # buka OBS dengan izin kamera buat Browser Source
+└── test/                   # unit tests (npm test)
 ```
 
 ### Jalanin lokal
@@ -110,8 +135,7 @@ python3 -m http.server 8770
 
 Unit test:
 ```bash
-node test/run_tests.mjs                     # parser LRC + karaoke clock + live fetch LRCLIB
-node --test src/sources/sources.test.mjs    # modul sources (mock-based)
+npm test    # parser LRC + karaoke clock + live fetch LRCLIB + modul sources/bridge/sync
 ```
 
 ### Legal note
@@ -129,13 +153,24 @@ LyricCam is a simple karaoke web app: your camera turns on, and lyrics from the 
 
 I built this as a **learning project** — not a product. So don't expect polished features; that's intentional. The concept is "live camera + lyrics motion graphics + song sync," executed as simply as possible while actually working.
 
-**Live demo:** https://lyricam.agenticindonesia.run.place
+**Live demo:** https://lyricam.agenticindonesia.run.place (note: the live demo is not updated to the version below yet, run it locally to try the new features)
+
+### What's new (December 2026)
+
+- **7 switchable lyric themes:** Player card ("now playing" with album cover), Floating 3D, Glass card, Word by word, Neon glow, Subtitle, Lyrics wall. Styled after CapCut/TikTok lyric templates.
+- **Person in front of lyrics:** your body is cut out automatically (MediaPipe selfie segmenter) and drawn in front of the text.
+- **Automatic album art** from the iTunes Search API, used for the player card and as a blurred background when the camera is off.
+- **Automatic song detection** from Spotify desktop / YouTube through a Windows helper. Lyrics load by themselves and follow the player position. Manual search is now optional.
+- **Use it as your camera in Discord/Zoom** through OBS Virtual Camera (the `?output` page). Settings from Chrome are copied to OBS, and the NVIDIA Broadcast camera is picked automatically.
+- **New formats:** 9:16 TikTok, 16:9 Discord, 4:3.
+- **Reworked UI:** new control panel, clear loading / error / empty states, reduced motion support.
+- **Bug fixes:** doubled lyrics (DOM + canvas), doubled camera loop, recorder stuck after a failed start, plain lyrics showing the last line, 1-digit LRC fractions parsed wrong, share extension always `.webm`, chorus glow lighting every copy of a line, Enter-to-search not working.
 
 ### How to use (3 steps, no hassle)
 
 1. Open the demo, click **"Nyalakan kamera"** (needs camera permission — HTTPS required)
 2. Type artist + song title, e.g. `nosstress` + `pegang tanganku`, click **"Cari lirik"**
-3. Click **Putar** — lyrics light up karaoke-style over your camera. Want it fancier? Switch themes under **Tampilan** (Subtitle / Lyrics wall)
+3. Click **Putar** — lyrics light up karaoke-style over your camera. Want it fancier? Switch themes under **Tampilan** (7 options)
 
 Record with **Rekam**, click stop when done — the video auto-downloads (WebM on Chrome/Firefox, MP4 on Safari). Use **Bagikan video** to share straight to WhatsApp/IG/mobile share sheet.
 
@@ -160,7 +195,9 @@ To use the lyrics video as your camera in Discord or Zoom:
 4. Choose the theme and format in the normal page in Chrome. OBS follows within about 1 second.
 5. In OBS click "Start Virtual Camera", then pick "OBS Virtual Camera" in Discord/Zoom.
 
-Notes: the NVIDIA Broadcast camera is picked automatically when it exists. The Chrome tab does not need to stay open for OBS, but changing settings does need the Chrome page open. Add `?transparent` to the URL if you want to layer it over other sources.
+Notes: the NVIDIA Broadcast camera is picked automatically when it exists. The **Output OBS** block in the Chrome panel shows the camera status inside OBS (for example "ditolak" when OBS was not started with `start-obs.cmd`). The Chrome tab does not need to stay open for OBS, but changing settings does need the Chrome page open. Add `?transparent` to the URL if you want to layer it over other sources.
+
+If your lyrics look mirrored in your own Discord preview, that is normal: Discord mirrors your self view only, others see the text correctly. In Zoom you can turn it off under Settings, Video, "Mirror my video".
 
 ### What you should know honestly (missing / not working yet)
 
@@ -182,7 +219,10 @@ The main idea: **auto-detect what's playing on the visitor's PC, even though the
 - Vanilla JS + ES modules, no framework, no build step — just serve `index.html` over HTTP
 - Camera: `getUserMedia`, composited onto a `<canvas>` (bottom layer), lyrics motion graphics on top
 - Lyrics: [LRCLIB](https://lrclib.net) — free, no API key, time-synced LRC format (falls back to lyrics.ovh)
-- Motion graphics: 2 canvas themes — "Subtitle" (large bottom line, progressive mint karaoke fill) and "Lyrics wall" (multiple lines as glowing background, camera in front)
+- Motion graphics: 7 canvas 2D themes (`src/render/themes/`), each with a back and a front layer, the person is drawn in between
+- Person segmentation: MediaPipe tasks-vision (lazy-loaded from a CDN, only when "Orang di depan lirik" is on)
+- Album art: iTunes Search API
+- Song detection: PowerShell helper (`bridge/`) reading the Windows media session (SMTC), served on `localhost:8771`
 - Recording: `canvas.captureStream()` + `MediaRecorder` → WebM/MP4
 - Sharing: Web Share API with automatic download fallback
 - Deployment: static files served by Caddy on a VPS (live demo at [lyricam.agenticindonesia.run.place](https://lyricam.agenticindonesia.run.place))
@@ -199,16 +239,25 @@ lyriccam/
 │   │   ├── lrclib.js       # LRCLIB client + cache + lyrics.ovh fallback
 │   │   ├── lrcParser.js    # parse LRC → [{time, text}]
 │   │   └── karaoke.js      # playback clock + active-line lookup
-│   ├── render/motion.js    # 2 motion graphic themes (subtitle / lyrics-wall)
+│   │   └── artwork.js      # album art from iTunes
+│   ├── render/
+│   │   ├── themes/         # 7 lyric themes (playerCard, float3d, glass, wordPop, neon, subtitle, wall)
+│   │   ├── draw.js         # drawing helpers (text, cards, controls)
+│   │   ├── segment.js      # person cutout (MediaPipe)
+│   │   └── motion.js       # karaoke colour + reduced motion
 │   ├── record/
 │   │   ├── recorder.js     # captureStream + MediaRecorder → WebM/MP4
 │   │   └── share.js        # Web Share API + download fallback
-│   └── sources/            # audio source modules (not fully wired to UI yet)
-│       ├── youtube.js      # YouTube IFrame API wrapper (hidden player)
-│       ├── spotify.js      # Spotify Web API now-playing poller + OAuth PKCE
-│       ├── manual.js       # manual artist/title/duration input
-│       └── sourceManager.js# common interface + offset calibration
-└── test/                   # unit tests (node test/run_tests.mjs)
+│   ├── sources/
+│   │   ├── bridge.js       # reads now playing from the local helper
+│   │   ├── cleanTrack.js   # cleans YouTube titles (Official Video, VEVO, feat.)
+│   │   └── ...             # youtube/spotify/manual (older experiments)
+│   └── sync/remote.js      # syncs Chrome settings to the OBS output
+├── bridge/
+│   ├── start-bridge.cmd    # starts the song detection helper (Windows)
+│   ├── lyricam-bridge.ps1  # helper: /now-playing, /settings, /output-status
+│   └── start-obs.cmd       # opens OBS with camera access for Browser Source
+└── test/                   # unit tests (npm test)
 ```
 
 ### Run locally
@@ -222,8 +271,7 @@ python3 -m http.server 8770
 
 Unit tests:
 ```bash
-node test/run_tests.mjs                     # LRC parser + karaoke clock + live LRCLIB fetch
-node --test src/sources/sources.test.mjs    # sources modules (mock-based)
+npm test    # LRC parser + karaoke clock + live LRCLIB fetch + sources/bridge/sync modules
 ```
 
 ### Legal note
