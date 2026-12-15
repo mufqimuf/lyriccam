@@ -20,7 +20,7 @@
 const DEFAULTS = {
   fontSize: 56,
   color: '#ffffff',
-  karaokeColor: '#ffd400', // fill color used for the sung portion
+  karaokeColor: '#6cf2c0', // fill color used for the sung portion (mint, satu-satunya aksen)
   opacity: 1,
   fontFamily: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
 };
@@ -34,9 +34,15 @@ function createMotion(initial = {}) {
     cfg: { ...DEFAULTS, ...(initial.config || {}) },
     lines: [],       // [{t, text}]
     activeIndex: -1,
+    reduced: false,  // prefers-reduced-motion: no drift, no pop
   };
 
   const motion = {
+    /** true = matikan animasi gerak (wall drift, subtitle pop). */
+    setReducedMotion(on) {
+      state.reduced = Boolean(on);
+    },
+
     /** 'subtitle' | 'lyrics-wall' */
     setStyle(name) {
       if (name !== 'subtitle' && name !== 'lyrics-wall') {
@@ -69,7 +75,7 @@ function createMotion(initial = {}) {
       ctx.save();
       ctx.globalAlpha = state.cfg.opacity;
       try {
-        if (state.style === 'subtitle') renderSubtitle(ctx, w, h, textOf(activeLine), progress, state.cfg, timeSec);
+        if (state.style === 'subtitle') renderSubtitle(ctx, w, h, textOf(activeLine), progress, state.cfg, timeSec, state.reduced);
         else renderWall(ctx, w, h, activeLine, state, timeSec);
       } finally {
         ctx.restore();
@@ -90,7 +96,7 @@ function textOf(line) {
 /* Theme 1: subtitle — big bottom line with progressive karaoke fill  */
 /* ------------------------------------------------------------------ */
 
-function renderSubtitle(ctx, w, h, text, progress, cfg, timeSec) {
+function renderSubtitle(ctx, w, h, text, progress, cfg, timeSec, reduced = false) {
   if (!text) return;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -111,7 +117,7 @@ function renderSubtitle(ctx, w, h, text, progress, cfg, timeSec) {
   const cut = x0 + total * clamp01(progress);
 
   // Entrance pop: scale slightly in first 0.25s of a line (progress-based)
-  const pop = Math.min(1, progress * 12);
+  const pop = reduced ? 1 : Math.min(1, progress * 12);
 
   // Base outline+shadow
   ctx.save();
@@ -145,31 +151,38 @@ function renderSubtitle(ctx, w, h, text, progress, cfg, timeSec) {
 
 function renderWall(ctx, w, h, activeLine, state, timeSec) {
   const cfg = state.cfg;
-  const lines = state.lines.map(l => textOf(l)).filter(Boolean);
-  // Build a window of visible lines around the active one
+  // Keep the ORIGINAL line index with each entry, so the glow follows the active
+  // index (not text equality: a repeated chorus line must not glow in every copy).
+  const entries = [];
+  state.lines.forEach((l, i) => {
+    const text = textOf(l);
+    if (text) entries.push({ text, i });
+  });
   const activeIdx = state.activeIndex;
   let window;
-  if (activeIdx >= 0 && lines.length) {
-    window = lines.slice(Math.max(0, activeIdx - 1), Math.max(0, activeIdx - 1) + 5);
-    window = window.slice(0, Math.max(3, Math.min(5, lines.length)));
+  if (activeIdx >= 0 && entries.length) {
+    const from = Math.max(0, activeIdx - 1);
+    window = entries.filter((e) => e.i >= from).slice(0, 5);
+    window = window.slice(0, Math.max(3, Math.min(5, entries.length)));
   } else {
-    window = lines.slice(0, 5);
+    window = entries.slice(0, 5);
   }
   if (!window.length) {
-    window = [textOf(activeLine)].filter(Boolean);
-    if (!window.length) return;
+    const fallback = textOf(activeLine);
+    if (!fallback) return;
+    window = [{ text: fallback, i: activeIdx }];
   }
 
   const size = Math.min(cfg.fontSize * 0.8, h / (window.length + 1));
   const lineH = size * 1.35;
   const startY = h / 2 - (window.length - 1) * lineH / 2;
 
-  window.forEach((text, i) => {
-    const isGlow = text === textOf(activeLine);
+  window.forEach(({ text, i: origIdx }, i) => {
+    const isGlow = origIdx === activeIdx;
     const x = w / 2;
     const y = startY + i * lineH;
-    // Off-center big text, slight per-line drift animation
-    const drift = Math.sin(timeSec * 0.8 + i * 1.7) * size * 0.15;
+    // Off-center big text, slight per-line drift animation (off when reduced motion)
+    const drift = state.reduced ? 0 : Math.sin(timeSec * 0.8 + i * 1.7) * size * 0.15;
 
     ctx.save();
     ctx.textAlign = 'center';

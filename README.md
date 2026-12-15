@@ -21,11 +21,11 @@ Project ini gw buat sebagai **project belajar** — bukan produk. Jadi jangan he
 
 ### Cara pakai (3 langkah, ga perlu ribet)
 
-1. Buka demo-nya, klik **"Aktifkan Kamera"** (butuh izin kamera di browser — wajib HTTPS)
-2. Isi nama artis + judul lagu, misal `nosstress` + `pegang tanganku`, klik **"Cari Lirik"**
-3. Klik **▶ Play** — lirik bakal nyala karaoke-style di atas kamera lu. Mau lebih epic, ganti tema di bagian **Theme** (Subtitle Karaoke / Lyrics Wall)
+1. Buka demo-nya, klik **"Nyalakan kamera"** (butuh izin kamera di browser — wajib HTTPS)
+2. Isi nama artis + judul lagu, misal `nosstress` + `pegang tanganku`, klik **"Cari lirik"**
+3. Klik **Putar** — lirik bakal nyala karaoke-style di atas kamera lu. Mau lebih epic, ganti tema di bagian **Tampilan** (Subtitle / Lyrics wall)
 
-Rekam hasilnya pakai tombol **⏺ Rekam**, stop buat selesai — video-nya bakal otomatis ke-download (WebM di Chrome/Firefox, MP4 di Safari). Tombol **📤 Share** buat langsung share ke WA/IG/mobile share sheet.
+Rekam hasilnya pakai tombol **Rekam**, stop buat selesai — video-nya bakal otomatis ke-download (WebM di Chrome/Firefox, MP4 di Safari). Tombol **Bagikan video** buat langsung share ke WA/IG/mobile share sheet.
 
 ### Yang perlu lu tau jujur (belum ada / belum jalan)
 
@@ -47,7 +47,7 @@ Ide utamanya: **tetep bisa auto-detect lagu di PC orang yang buka, walau app-nya
 - Vanilla JS + ES modules, tanpa framework, tanpa build step — tinggal serve `index.html` lewat HTTP server
 - Kamera: `getUserMedia`, composite di `<canvas>` (layer bawah), motion graphic lirik di atasnya
 - Lirik: [LRCLIB](https://lrclib.net) — gratis, no API key, time-synced LRC format (fallback ke lyrics.ovh kalau LRCLIB gagal)
-- Motion graphic: 2 tema canvas — "Subtitle Karaoke" (baris besar di bawah, karaoke fill warna kuning progresif) dan "Lyrics Wall" (beberapa baris sebagai background glow, kamera di depannya)
+- Motion graphic: 2 tema canvas — "Subtitle" (baris besar di bawah, karaoke fill warna mint progresif) dan "Lyrics wall" (beberapa baris sebagai background glow, kamera di depannya)
 - Recording: `canvas.captureStream()` + `MediaRecorder` → WebM/MP4
 - Share: Web Share API + fallback download otomatis
 - Deploy: statis, diserve pakai Caddy di VPS (demo-nya live di [lyricam.agenticindonesia.run.place](https://lyricam.agenticindonesia.run.place))
@@ -110,11 +110,11 @@ I built this as a **learning project** — not a product. So don't expect polish
 
 ### How to use (3 steps, no hassle)
 
-1. Open the demo, click **"Aktifkan Kamera"** (needs camera permission — HTTPS required)
-2. Type artist + song title, e.g. `nosstress` + `pegang tanganku`, click **"Cari Lirik"**
-3. Click **▶ Play** — lyrics light up karaoke-style over your camera. Want it fancier? Switch themes under **Theme** (Subtitle Karaoke / Lyrics Wall)
+1. Open the demo, click **"Nyalakan kamera"** (needs camera permission — HTTPS required)
+2. Type artist + song title, e.g. `nosstress` + `pegang tanganku`, click **"Cari lirik"**
+3. Click **Putar** — lyrics light up karaoke-style over your camera. Want it fancier? Switch themes under **Tampilan** (Subtitle / Lyrics wall)
 
-Record with **⏺ Rekam**, click stop when done — the video auto-downloads (WebM on Chrome/Firefox, MP4 on Safari). Use **📤 Share** to share straight to WhatsApp/IG/mobile share sheet.
+Record with **Rekam**, click stop when done — the video auto-downloads (WebM on Chrome/Firefox, MP4 on Safari). Use **Bagikan video** to share straight to WhatsApp/IG/mobile share sheet.
 
 ### What you should know honestly (missing / not working yet)
 
@@ -136,7 +136,7 @@ The main idea: **auto-detect what's playing on the visitor's PC, even though the
 - Vanilla JS + ES modules, no framework, no build step — just serve `index.html` over HTTP
 - Camera: `getUserMedia`, composited onto a `<canvas>` (bottom layer), lyrics motion graphics on top
 - Lyrics: [LRCLIB](https://lrclib.net) — free, no API key, time-synced LRC format (falls back to lyrics.ovh)
-- Motion graphics: 2 canvas themes — "Subtitle Karaoke" (large bottom line, progressive yellow karaoke fill) and "Lyrics Wall" (multiple lines as glowing background, camera in front)
+- Motion graphics: 2 canvas themes — "Subtitle" (large bottom line, progressive mint karaoke fill) and "Lyrics wall" (multiple lines as glowing background, camera in front)
 - Recording: `canvas.captureStream()` + `MediaRecorder` → WebM/MP4
 - Sharing: Web Share API with automatic download fallback
 - Deployment: static files served by Caddy on a VPS (live demo at [lyricam.agenticindonesia.run.place](https://lyricam.agenticindonesia.run.place))
