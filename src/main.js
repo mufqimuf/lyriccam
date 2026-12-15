@@ -11,6 +11,8 @@ import { THEMES, getTheme } from './render/themes/index.js';
 import { drawCover } from './render/draw.js';
 import { Recorder } from './record/recorder.js';
 import { Share } from './record/share.js';
+import { createBridgeSource } from './sources/bridge.js';
+import { cleanTrack, isBrowserApp } from './sources/cleanTrack.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('camCanvas');
@@ -37,6 +39,12 @@ const btnRecord = $('btnRecord');
 const btnShare = $('btnShare');
 const recBadge = $('recBadge');
 const recTimeEl = $('recTime');
+const chkAuto = $('chkAuto');
+const autoStatusEl = $('autoStatus');
+const bridgeHelpEl = $('bridgeHelp');
+const btnOffsetMinus = $('btnOffsetMinus');
+const btnOffsetPlus = $('btnOffsetPlus');
+const offsetLabelEl = $('offsetLabel');
 
 const BG = '#0b0d11';
 const DEFAULT_COLOR = 'rgb(60,72,92)';
@@ -45,6 +53,10 @@ const DEFAULT_FORMAT = '9:16';
 const DEFAULT_THEME = 'player-card';
 const KEY_THEME = 'lyriccam:theme';
 const KEY_FORMAT = 'lyriccam:format';
+const KEY_AUTO = 'lyriccam:auto';
+const KEY_OFFSET = 'lyriccam:offset';
+const OFFSET_STEP = 0.5;
+const OFFSET_LIMIT = 10;
 
 const reduceQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
 const segmenter = createSegmenter();
@@ -63,6 +75,12 @@ let recTimer = 0;
 let recStart = 0;
 let lastBlob = null;
 let lastName = '';
+let lyricsReq = 0;          // id permintaan lirik terakhir; hasil permintaan lama dibuang
+let autoOn = readPref(KEY_AUTO, ['1', '0'], '1') === '1';
+let offset = readOffset();  // geser sinkron lirik (detik), clamp -10..10
+let currentKey = null;      // kunci lagu dari pemutar yang sedang aktif
+let loadedKey = null;       // kunci lagu yang lirik-nya termuat dari pemutar (null = bukan)
+const bridge = createBridgeSource();
 
 function emptyTrack() {
   return { title: '', artist: '', duration: 0, art: null, color: DEFAULT_COLOR };
@@ -273,6 +291,125 @@ btnClearSource.addEventListener('click', () => {
 
 chkDepth.addEventListener('change', maybeLoadSegmenter);
 
+// ---------- sumber otomatis (helper bridge) ----------
+
+function clampOffset(v) {
+  const stepped = Math.round(v / OFFSET_STEP) * OFFSET_STEP;
+  return Math.max(-OFFSET_LIMIT, Math.min(OFFSET_LIMIT, stepped)) || 0;
+}
+
+function readOffset() {
+  try {
+    const v = parseFloat(localStorage.getItem(KEY_OFFSET));
+    return Number.isFinite(v) ? clampOffset(v) : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function fmtOffset(v) {
+  return `${v < 0 ? '-' : '+'}${Math.abs(v).toFixed(1)} dtk`;
+}
+
+function setAutoStatus(msg) {
+  autoStatusEl.textContent = msg;
+}
+
+// Lirik dari pemutar sedang diikuti: tombol Putar dan geser dikunci.
+function isFollowing() {
+  return autoOn && bridge.connected && loadedKey !== null && loadedKey === currentKey;
+}
+
+function applyFollowLock() {
+  const lock = isFollowing();
+  const hasLyrics = state.lines.length > 0;
+  btnPlay.disabled = !hasLyrics || lock;
+  seekEl.disabled = !hasLyrics || lock;
+  for (const el of [btnPlay, seekEl]) {
+    if (lock) el.title = 'Mengikuti pemutar';
+    else el.removeAttribute('title');
+  }
+  updatePlayButton();
+}
+
+function pauseIfFollowing() {
+  if (isFollowing() && clock && clock.playing) {
+    clock.pause();
+    updatePlayButton();
+  }
+}
+
+function setOffset(v) {
+  const next = clampOffset(v);
+  const delta = next - offset;
+  offset = next;
+  savePref(KEY_OFFSET, String(offset));
+  offsetLabelEl.textContent = fmtOffset(offset);
+  if (delta && clock && isFollowing()) clock.seek(clock.time + delta);
+}
+
+// Sinkron ke pemutar: target = posisi pemutar + offset.
+function onBridgeTick(t) {
+  if (!clock || !isFollowing()) return;
+  const dur = state.duration;
+  let target = Math.max(0, Number(t.positionSec) + offset);
+  if (dur > 0) target = Math.min(target, dur);
+  const want = Boolean(t.playing) && !(dur > 0 && target >= dur);
+  if (want) {
+    if (!clock.playing) {
+      clock.seek(target);
+      clock.play();
+    }
+  } else if (clock.playing) {
+    clock.pause();
+  }
+  if (Math.abs(clock.time - target) > 1.0) clock.seek(target);
+  updatePlayButton();
+}
+
+function trackKeyOf(t) {
+  return `${t.rawArtist}\u0000${t.rawTitle}\u0000${t.app}`;
+}
+
+// Cadangan untuk browser: artis dari nama channel (VEVO/Topic dibuang), judul tanpa pembersihan artis.
+function retryPair(t) {
+  return {
+    artist: cleanTrack({ artist: t.rawArtist }).artist,
+    title: cleanTrack({ title: t.rawTitle }).title,
+  };
+}
+
+async function onAutoTrack(t) {
+  const key = trackKeyOf(t);
+  if (key === currentKey) return; // lagu yang sama tidak diambil ulang
+  currentKey = key;
+  loadedKey = null;
+  resetPlayback();
+  setLyrics([], false, 0, '');
+  setAutoStatus(`Dari ${t.appLabel}: ${t.title} - ${t.artist}`);
+  inArtist.value = t.artist;
+  inTitle.value = t.title;
+  setStatus('Mencari lirik...');
+  const duration = t.durationSec || null;
+
+  let outcome = await loadLyrics({ artist: t.artist, title: t.title, duration, origin: 'auto' });
+  if (outcome === 'stale' || key !== currentKey) return;
+
+  const alt = isBrowserApp(t.app) ? retryPair(t) : null;
+  if ((outcome === 'error' || outcome === 'empty') && alt && alt.artist && alt.title
+      && (alt.artist !== t.artist || alt.title !== t.title)) {
+    outcome = await loadLyrics({ artist: alt.artist, title: alt.title, duration, origin: 'auto' });
+    if (outcome === 'stale' || key !== currentKey) return;
+  }
+
+  if (outcome === 'ok') return; // status sudah diisi loadLyrics
+  if (outcome === 'instrumental') {
+    setStatus('Lagu instrumental, tidak ada lirik.');
+    return;
+  }
+  setStatus('Lirik untuk lagu ini tidak ketemu. Coba cari manual.', 'err');
+}
+
 // ---------- lirik ----------
 
 function setLyrics(lines, synced, total, metaText, trackInfo = null) {
@@ -291,11 +428,9 @@ function setLyrics(lines, synced, total, metaText, trackInfo = null) {
   seekEl.max = String(total);
   seekEl.value = '0';
   const hasLyrics = lines.length > 0;
-  seekEl.disabled = !hasLyrics;
-  btnPlay.disabled = !hasLyrics;
   trackMetaEl.textContent = metaText;
   if (hasLyrics) hint.hidden = true;
-  updatePlayButton();
+  applyFollowLock();
 }
 
 // Cover album diambil setelah lirik tampil (tidak menahan lirik).
@@ -316,6 +451,65 @@ function resetPlayback() {
 }
 
 btnSearch.dataset.label = btnSearch.textContent;
+
+// Muat lirik untuk satu lagu. origin: 'manual' (form) atau 'auto' (pemutar).
+// Return: 'ok' | 'instrumental' | 'empty' | 'error' | 'stale'.
+// Hasil dari permintaan yang sudah digantikan permintaan lain (lyricsReq berubah) dibuang.
+async function loadLyrics({ artist, title, duration, origin }) {
+  const manual = origin === 'manual';
+  const req = ++lyricsReq;
+  if (manual) loadedKey = null; // pencarian manual melepas ikatan ke pemutar
+  let res;
+  try {
+    res = await fetchLyrics({ artist, title, duration });
+  } catch (e) {
+    if (req !== lyricsReq) return 'stale';
+    if (manual) setStatus(`Lirik tidak ketemu. Cek ejaan artis dan judul. (${e && e.message ? e.message : e})`, 'err');
+    return 'error';
+  }
+  if (req !== lyricsReq) return 'stale';
+
+  if (res.instrumental) {
+    setLyrics([], false, 0, 'Instrumental');
+    if (manual) setStatus('Lagu instrumental, tidak ada lirik.');
+    return 'instrumental';
+  }
+
+  const synced = Boolean(res.rawLrc);
+  const trackDuration = Number(res.track && res.track.duration) || duration || 0;
+  const lines = synced ? parseLrc(res.rawLrc) : estimateTimes(res.lines || [], trackDuration);
+  if (!lines.length) {
+    setLyrics([], false, 0, '');
+    if (manual) setStatus('Tidak ada teks lirik.', 'err');
+    return 'empty';
+  }
+
+  const total = trackDuration || lines[lines.length - 1].time + 8;
+  const trackInfo = {
+    title: (res.track && res.track.trackName) || title,
+    artist: (res.track && res.track.artistName) || artist,
+  };
+  const label = res.track
+    ? `${res.track.artistName || artist} - ${res.track.trackName || title}`
+    : `${artist} - ${title}`;
+  loadedKey = manual ? null : currentKey; // set sebelum setLyrics supaya kunci tombol benar
+  setLyrics(lines, synced, total,
+    `${label} | sumber: ${res.source} | ${synced ? 'synced' : 'estimasi'}`, trackInfo);
+  loadArtwork(track, trackInfo.artist, trackInfo.title);
+
+  if (manual) {
+    if (synced) {
+      setStatus(`Lirik synced ditemukan (${lines.length} baris). Tekan Putar untuk mulai.`);
+    } else {
+      setStatus('Lirik tanpa timestamp: waktu diperkirakan rata, geser slider untuk menyesuaikan.', 'warn');
+    }
+  } else if (synced) {
+    setStatus('Lirik siap, mengikuti pemutar.');
+  } else {
+    setStatus('Lirik tanpa timestamp: waktu diperkirakan rata.', 'warn');
+  }
+  return 'ok';
+}
 
 searchForm.addEventListener('submit', async (ev) => {
   ev.preventDefault();
@@ -338,41 +532,7 @@ searchForm.addEventListener('submit', async (ev) => {
   btnSearch.textContent = 'Mencari...';
   setStatus('Mencari lirik...');
   try {
-    const res = await fetchLyrics({ artist, title, duration });
-    if (res.instrumental) {
-      setLyrics([], false, 0, 'Instrumental');
-      setStatus('Lagu instrumental, tidak ada lirik.');
-      return;
-    }
-
-    const synced = Boolean(res.rawLrc);
-    const trackDuration = Number(res.track && res.track.duration) || duration || 0;
-    const lines = synced ? parseLrc(res.rawLrc) : estimateTimes(res.lines || [], trackDuration);
-    if (!lines.length) {
-      setLyrics([], false, 0, '');
-      setStatus('Tidak ada teks lirik.', 'err');
-      return;
-    }
-
-    const total = trackDuration || lines[lines.length - 1].time + 8;
-    const trackInfo = {
-      title: (res.track && res.track.trackName) || title,
-      artist: (res.track && res.track.artistName) || artist,
-    };
-    const label = res.track
-      ? `${res.track.artistName || artist} - ${res.track.trackName || title}`
-      : `${artist} - ${title}`;
-    setLyrics(lines, synced, total,
-      `${label} | sumber: ${res.source} | ${synced ? 'synced' : 'estimasi'}`, trackInfo);
-    loadArtwork(track, trackInfo.artist, trackInfo.title);
-
-    if (synced) {
-      setStatus(`Lirik synced ditemukan (${lines.length} baris). Tekan Putar untuk mulai.`);
-    } else {
-      setStatus('Lirik tanpa timestamp: waktu diperkirakan rata, geser slider untuk menyesuaikan.', 'warn');
-    }
-  } catch (e) {
-    setStatus(`Lirik tidak ketemu. Cek ejaan artis dan judul. (${e && e.message ? e.message : e})`, 'err');
+    await loadLyrics({ artist, title, duration, origin: 'manual' });
   } finally {
     btnSearch.disabled = false;
     btnSearch.textContent = btnSearch.dataset.label;
@@ -389,7 +549,7 @@ function updatePlayButton() {
 }
 
 function togglePlay() {
-  if (!clock || !state.lines.length) return;
+  if (!clock || !state.lines.length || isFollowing()) return;
   if (clock.playing) clock.pause();
   else clock.play();
   updatePlayButton();
@@ -541,4 +701,62 @@ setRecordButton(false);
 updatePlayButton();
 updateClockText(0);
 setStatus('Siap.');
+
+// ---------- sumber otomatis: wiring helper bridge ----------
+
+bridge.on('status', ({ connected }) => {
+  if (!autoOn) return;
+  if (connected) {
+    setAutoStatus('Terhubung. Putar lagu di Spotify atau YouTube.');
+    bridgeHelpEl.hidden = true;
+  } else {
+    setAutoStatus('Helper belum jalan.');
+    bridgeHelpEl.hidden = false;
+    pauseIfFollowing();
+  }
+  applyFollowLock();
+});
+bridge.on('idle', () => {
+  if (!autoOn) return;
+  setAutoStatus('Terhubung, belum ada lagu yang diputar.');
+  pauseIfFollowing();
+});
+bridge.on('track', (t) => {
+  if (autoOn) onAutoTrack(t);
+});
+bridge.on('tick', (t) => {
+  if (autoOn) onBridgeTick(t);
+});
+
+chkAuto.addEventListener('change', () => {
+  autoOn = chkAuto.checked;
+  savePref(KEY_AUTO, autoOn ? '1' : '0');
+  lyricsReq++; // batalkan hasil lirik otomatis yang masih jalan
+  currentKey = null;
+  loadedKey = null;
+  if (autoOn) {
+    setAutoStatus('Mencari helper...');
+    bridgeHelpEl.hidden = false;
+    bridge.start();
+  } else {
+    bridge.stop();
+    setAutoStatus('Deteksi otomatis mati. Pakai pencarian manual.');
+    bridgeHelpEl.hidden = true;
+  }
+  applyFollowLock();
+});
+
+btnOffsetMinus.addEventListener('click', () => setOffset(offset - OFFSET_STEP));
+btnOffsetPlus.addEventListener('click', () => setOffset(offset + OFFSET_STEP));
+
+chkAuto.checked = autoOn;
+offsetLabelEl.textContent = fmtOffset(offset);
+if (autoOn) {
+  setAutoStatus('Mencari helper...');
+  bridge.start();
+} else {
+  setAutoStatus('Deteksi otomatis mati. Pakai pencarian manual.');
+  bridgeHelpEl.hidden = true;
+}
+applyFollowLock();
 frame();

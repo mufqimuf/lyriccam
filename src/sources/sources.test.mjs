@@ -10,6 +10,8 @@ import { extractVideoId } from './youtube.js';
 import { normalizeTrack, trackKey } from './lyricSource.js';
 import { loadOffset } from './sourceManager.js';
 import { createManualSource, parseDuration } from './manual.js';
+import { appLabel, isBrowserApp, cleanTrack } from './cleanTrack.js';
+import { createBridgeSource } from './bridge.js';
 
 // ---- MOCK (shape per Spotify Web API docs) ----
 const MOCK_NOW_PLAYING = {
@@ -112,4 +114,115 @@ test('loadOffset defaults to 0 and reads persisted values', () => {
   assert.equal(loadOffset(s), 0);
   s.setItem('lyriccam_source_offset_sec', '1.5');
   assert.equal(loadOffset(s), 1.5);
+});
+
+// ---- cleanTrack (UNIT-001) ----
+test('appLabel maps known apps and falls back', () => {
+  assert.equal(appLabel('Spotify.exe'), 'Spotify');
+  assert.equal(appLabel('MSEdge'), 'Edge');
+  assert.equal(appLabel('chrome.exe'), 'Chrome');
+  assert.equal(appLabel('firefox'), 'Firefox');
+  assert.equal(appLabel('brave'), 'Brave');
+  assert.equal(appLabel('opera'), 'Opera');
+  assert.equal(appLabel('vlc.exe'), 'vlc.exe');
+  assert.equal(appLabel(''), 'pemutar');
+  assert.equal(isBrowserApp('Chrome'), true);
+  assert.equal(isBrowserApp('Spotify.exe'), false);
+});
+
+test('cleanTrack leaves Spotify input untouched', () => {
+  assert.deepEqual(
+    cleanTrack({ title: 'Mr. Loverman', artist: 'Ricky Montgomery', app: 'Spotify.exe' }),
+    { title: 'Mr. Loverman', artist: 'Ricky Montgomery' },
+  );
+});
+
+test('cleanTrack handles YouTube channel and video title', () => {
+  assert.deepEqual(
+    cleanTrack({ title: 'Coldplay - Yellow (Official Video)', artist: 'ColdplayVEVO', app: 'Chrome' }),
+    { title: 'Yellow', artist: 'Coldplay' },
+  );
+});
+
+test('cleanTrack removes bracket noise and Topic suffix', () => {
+  assert.deepEqual(
+    cleanTrack({ title: 'Iris [Official Music Video]', artist: 'Goo Goo Dolls - Topic', app: 'MSEdge' }),
+    { title: 'Iris', artist: 'Goo Goo Dolls' },
+  );
+});
+
+test('cleanTrack cuts after pipe and // separators', () => {
+  assert.deepEqual(
+    cleanTrack({ title: 'Song Name | Live at X', artist: 'Band', app: 'Chrome' }),
+    { title: 'Song Name', artist: 'Band' },
+  );
+  assert.equal(cleanTrack({ title: 'Song // Live', artist: 'B', app: 'Spotify' }).title, 'Song');
+});
+
+test('cleanTrack removes featuring credits', () => {
+  assert.equal(cleanTrack({ title: 'A (feat. B)', artist: 'X', app: 'Spotify' }).title, 'A');
+  assert.equal(cleanTrack({ title: 'A ft. B', artist: 'X', app: 'Spotify' }).title, 'A');
+});
+
+test('cleanTrack splits en dash and em dash in browser titles', () => {
+  assert.deepEqual(
+    cleanTrack({ title: 'Band – Song', artist: 'Some Channel', app: 'Chrome' }),
+    { title: 'Song', artist: 'Band' },
+  );
+  assert.deepEqual(
+    cleanTrack({ title: 'Band — Song', artist: 'Some Channel', app: 'Chrome' }),
+    { title: 'Song', artist: 'Band' },
+  );
+});
+
+test('cleanTrack keeps Spotify dash titles intact', () => {
+  assert.equal(
+    cleanTrack({ title: 'Part - One', artist: 'Band', app: 'Spotify.exe' }).title,
+    'Part - One',
+  );
+});
+
+// ---- bridge (UNIT-002) ----
+function fakeFetch(responses) {
+  let i = 0;
+  return async () => {
+    const r = responses[Math.min(i, responses.length - 1)];
+    i += 1;
+    if (r instanceof Error) throw r;
+    return { ok: true, status: 200, json: async () => r };
+  };
+}
+
+test('bridge emits one track and a tick per poll', async () => {
+  const payload = {
+    ok: true, app: 'Spotify.exe', title: 'Mr. Loverman', artist: 'Ricky Montgomery',
+    album: 'x', durationSec: 217, positionSec: 160, playing: true, at: 1,
+  };
+  const src = createBridgeSource({ interval: 5, fetchImpl: fakeFetch([payload, payload]) });
+  const tracks = [];
+  const ticks = [];
+  src.on('track', (t) => tracks.push(t));
+  src.on('tick', (t) => ticks.push(t));
+  const done = new Promise((resolve) => src.on('tick', () => { if (ticks.length >= 2) resolve(); }));
+  src.start();
+  await done;
+  src.stop();
+  assert.equal(tracks.length, 1);
+  assert.equal(tracks[0].title, 'Mr. Loverman');
+  assert.equal(tracks[0].artist, 'Ricky Montgomery');
+  assert.equal(tracks[0].appLabel, 'Spotify');
+  assert.equal(ticks[0].positionSec, 160.5);
+  assert.equal(ticks[0].playing, true);
+});
+
+test('bridge reports disconnected after two failed fetches', async () => {
+  const src = createBridgeSource({ interval: 5, fetchImpl: fakeFetch([new Error('down')]) });
+  const statuses = [];
+  const got = new Promise((resolve) => src.on('status', (s) => { statuses.push(s); resolve(); }));
+  src.start();
+  await got;
+  src.stop();
+  assert.equal(statuses.length, 1);
+  assert.equal(statuses[0].connected, false);
+  assert.equal(src.connected, false);
 });

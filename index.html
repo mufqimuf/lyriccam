@@ -193,6 +193,49 @@
 
   .meta { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
 
+  /* sumber lagu: deteksi otomatis + sinkron */
+  .auto-status { margin: 8px 0 0; font-size: 13px; color: var(--fg); }
+  code {
+    font-size: 12px;
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: var(--surface-2);
+    color: var(--fg);
+  }
+  .sync { margin-top: 14px; }
+  .sync-label { display: block; margin-bottom: 6px; font-size: 13px; color: var(--muted); }
+  .sync-row { flex-wrap: nowrap; }
+  .sync-row > button { flex: 1 1 0; min-width: 0; }
+  .offset {
+    flex: 0 0 auto;
+    min-width: 84px;
+    text-align: center;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  /* bagian "Cari lirik manual": ringkasan tampil seperti h2 */
+  details#manualSearch > summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 0 0 12px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--fg);
+    cursor: pointer;
+    list-style: none;
+  }
+  details#manualSearch > summary::-webkit-details-marker { display: none; }
+  details#manualSearch > summary::after {
+    content: "\25BE";
+    color: var(--muted);
+    font-size: 12px;
+    transition: transform 0.15s;
+  }
+  details#manualSearch[open] > summary::after { transform: rotate(180deg); }
+
   /* segmented control untuk tema */
   .seg {
     display: grid;
@@ -308,7 +351,7 @@
     <main>
       <div class="stage" id="stage" data-format="9:16">
         <canvas id="camCanvas" width="720" height="1280" aria-label="Pratinjau kamera dengan lirik"></canvas>
-        <div class="hint" id="hint">Nyalakan kamera atau cari lagu untuk mulai.</div>
+        <div class="hint" id="hint">Putar lagu di Spotify atau YouTube, atau cari lirik manual.</div>
         <div class="rec" id="recBadge" hidden>
           <span class="rec-dot" aria-hidden="true"></span>
           <span>REC <span id="recTime">0:00</span></span>
@@ -316,8 +359,28 @@
       </div>
 
       <aside class="panel">
-        <section class="sec" aria-labelledby="secLagu">
-          <h2 id="secLagu">Lagu</h2>
+        <section class="sec" aria-labelledby="hSource">
+          <h2 id="hSource">Sumber lagu</h2>
+          <label class="check" for="chkAuto">
+            <input id="chkAuto" type="checkbox" checked />
+            <span>Deteksi otomatis</span>
+          </label>
+          <p id="autoStatus" class="auto-status" role="status">Mencari helper...</p>
+          <div id="bridgeHelp" class="meta">Jalankan helper di PC ini: dobel-klik <code>bridge/start-bridge.cmd</code> di folder LyricCam, lalu putar lagu di Spotify atau YouTube.</div>
+          <div class="sync">
+            <span id="syncLabel" class="sync-label">Sinkron lirik</span>
+            <div class="row sync-row" role="group" aria-labelledby="syncLabel">
+              <button id="btnOffsetMinus" type="button">-0.5 dtk</button>
+              <span id="offsetLabel" class="offset">+0.0 dtk</span>
+              <button id="btnOffsetPlus" type="button">+0.5 dtk</button>
+            </div>
+            <p class="meta">Tambah kalau lirik telat, kurangi kalau lirik kecepatan.</p>
+          </div>
+        </section>
+
+        <section class="sec">
+          <details id="manualSearch">
+          <summary>Cari lirik manual (opsional)</summary>
           <form id="searchForm" novalidate>
             <div class="field">
               <label for="inArtist">Artis</label>
@@ -333,6 +396,7 @@
             </div>
             <button id="btnSearch" class="btn-primary" type="submit">Cari lirik</button>
           </form>
+          </details>
         </section>
 
         <section class="sec" aria-labelledby="secPutar">

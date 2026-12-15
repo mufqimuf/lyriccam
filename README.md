@@ -27,11 +27,22 @@ Project ini gw buat sebagai **project belajar** — bukan produk. Jadi jangan he
 
 Rekam hasilnya pakai tombol **Rekam**, stop buat selesai — video-nya bakal otomatis ke-download (WebM di Chrome/Firefox, MP4 di Safari). Tombol **Bagikan video** buat langsung share ke WA/IG/mobile share sheet.
 
+### Deteksi lagu otomatis
+
+LyricCam bisa baca lagu yang lagi diputar di Spotify desktop atau YouTube (Chrome/Edge), lalu lirik ngikutin pemutarnya.
+
+1. Di PC lu, dobel-klik `bridge/start-bridge.cmd` (Windows only, pakai Windows PowerShell 5.1). Biarin jendelanya kebuka.
+2. Buka LyricCam di `http://localhost:8770`. Helper cuma ngizinin origin itu dan demo live, jadi halaman lain ga bisa baca data-nya.
+3. Putar lagu di Spotify atau YouTube. Judul dan artis dibaca dari media session Windows, lirik ke-load otomatis.
+4. Kalau lirik telat atau kecepetan, pakai tombol **-0.5 dtk** / **+0.5 dtk** di bagian **Sumber lagu**.
+
+Matiin "Deteksi otomatis" kalau mau nyari lirik manual (ada di "Cari lirik manual (opsional)").
+
 ### Yang perlu lu tau jujur (belum ada / belum jalan)
 
-- **Auto-detect lagu dari PC lu — BELUM ADA.** Ini project belajar, jadi saat ini app cuma bisa nyari lirik berdasarkan input manual artis + judul dari lu sendiri. App ini *tidak bisa* baca apa yang lagi diputar di Spotify/YouTube/media player di PC/HP lu. Lu harus ketik judulnya manual.
+- **Auto-detect lagu dari PC lu — ADA lewat helper lokal di Windows** (lihat "Deteksi lagu otomatis" di atas). Tanpa helper, cari lirik manual tetap jalan.
 - **Audio lagu juga belum ke-rekam** dalam video hasil rekaman. Audio dari Spotify/YouTube itu ga bisa dicapture langsung oleh browser (DRM/CORS restrictions). Yang ke-rekam cuma visualnya.
-- **Sync-nya pakai timer manual**, bukan ngikutin pemutar lagu asli. Jadi kalau lagu di Spotify lu start-nya beda timing sama tombol ▶ Play di sini, liriknya bakal geser dikit — bisa lu koreksi pakai seek slider.
+- **Sync pakai timer manual kalau helper belum jalan.** Kalau helper jalan, lirik ngikutin posisi pemutar asli. Sisa telat atau cepat bisa lu koreksi pakai tombol Sinkron.
 
 ### Rencana kedepan (yang lagi gw isengin)
 
@@ -116,11 +127,22 @@ I built this as a **learning project** — not a product. So don't expect polish
 
 Record with **Rekam**, click stop when done — the video auto-downloads (WebM on Chrome/Firefox, MP4 on Safari). Use **Bagikan video** to share straight to WhatsApp/IG/mobile share sheet.
 
+### Automatic song detection
+
+LyricCam can read what's playing in Spotify desktop or YouTube (Chrome/Edge), and lyrics follow the player.
+
+1. On your PC, double-click `bridge/start-bridge.cmd` (Windows only, needs Windows PowerShell 5.1). Leave the window open.
+2. Open LyricCam at `http://localhost:8770`. The helper only allows that origin and the live demo to read its data.
+3. Play a song in Spotify or YouTube. The title and artist come from the Windows media session, and lyrics load automatically.
+4. If lyrics are late or early, use the **-0.5 s** / **+0.5 s** buttons under **Sumber lagu**.
+
+Turn off "Deteksi otomatis" to search lyrics manually instead (under "Cari lirik manual (opsional)").
+
 ### What you should know honestly (missing / not working yet)
 
-- **Auto-detect song from your PC — NOT YET.** This is a learning project, so right now the app can only look up lyrics from manual input (artist + title you type yourself). The app *cannot* read what's playing on Spotify/YouTube/your media player. You have to type the song manually.
+- **Auto-detect song from your PC — ADDED, through a local helper on Windows** (see "Automatic song detection" above). Manual lookup still works without it.
 - **Song audio is not recorded** in the output video. Audio from Spotify/YouTube can't be captured directly by the browser (DRM/CORS restrictions). Only the visuals get recorded.
-- **Sync uses a manual timer,** not the actual music player. If the song in your Spotify starts at a different moment than the ▶ Play button here, lyrics will drift slightly — you can nudge them with the seek slider.
+- **Sync uses a manual timer when the helper is not running.** With the helper, lyrics follow the actual player. Fine-tune leftover lag or lead with the Sync buttons.
 
 ### Roadmap (what I'm tinkering with next)
 
