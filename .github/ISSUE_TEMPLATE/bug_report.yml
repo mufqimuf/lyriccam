@@ -1,0 +1,39 @@
+name: Bug report / Laporan bug
+description: Something does not work / Ada yang tidak jalan
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened? / Apa yang terjadi?
+      description: Include what you expected. / Tulis juga hasil yang kamu harapkan.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce / Langkah untuk mengulanginya
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area / Bagian
+      options:
+        - Camera / Kamera
+        - Lyrics / Lirik
+        - Song detection / Deteksi lagu
+        - Discord (beta)
+        - OBS output / Output OBS
+        - Recording / Rekaman
+        - Other / Lainnya
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Browser and OS / Browser dan OS
+      placeholder: Chrome, Windows 11
+  - type: markdown
+    attributes:
+      value: Please hide usernames, server names and tokens in screenshots. / Tutupi username, nama server, dan token di screenshot.

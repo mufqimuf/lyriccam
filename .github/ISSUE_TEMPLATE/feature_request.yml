@@ -1,0 +1,16 @@
+name: Feature request / Usulan fitur
+description: Suggest an idea / Usulkan ide
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does it solve? / Masalah apa yang diselesaikan?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea / Idemu
+    validations:
+      required: true
