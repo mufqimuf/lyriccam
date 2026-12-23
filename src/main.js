@@ -897,7 +897,7 @@ bridge.on('discord', ({ state }) => {
 // Teks status Discord. Kunci: autoOff | off | helper | starting | state dari helper.
 const DISCORD_TEXT = {
   autoOff: 'Nyalakan Deteksi otomatis dulu.',
-  off: 'Mati. Kalau dinyalakan, LyricCam membaca pesan bot musik di jendela Discord. Suara tidak direkam.',
+  off: 'Mati. Kalau dinyalakan, LyricCam membaca pesan bot musik di jendela Discord. Suara tidak direkam. Share screen teman belum didukung.',
   helper: 'Helper belum jalan. Jalankan helper dulu, lalu coba lagi.',
   starting: 'Membaca Discord...',
   'no-app': 'Discord belum dibuka.',

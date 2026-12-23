@@ -25,7 +25,8 @@ Project ini gw buat sebagai **project belajar** — bukan produk. Jadi jangan he
 - **Orang di depan lirik:** badan lu dipotong otomatis (MediaPipe selfie segmenter) terus ditaruh di depan tulisan, jadi efeknya kayak berdiri di depan kartu/lirik.
 - **Cover album otomatis** dari iTunes Search API, dipakai buat kartu player dan background blur kalau kamera mati.
 - **Deteksi lagu otomatis** dari Spotify desktop / YouTube lewat helper Windows. Lirik dicari sendiri dan jamnya ngikutin posisi pemutar. Cari lirik manual sekarang opsional.
-- **Lagu dari Discord (opsional):** judul dibaca dari pesan bot musik di Discord. Bisa dimatiin dan dinyalain, default mati.
+- **Lagu dari Discord (beta, opsional):** judul dibaca dari pesan bot musik di Discord. Bisa dimatiin dan dinyalain, default mati. Masih beta: lagu dari share screen teman belum kebaca.
+- **Perintah `lyricam`:** nyalain web + helper dari folder mana pun (Windows).
 - **Pakai sebagai kamera di Discord/Zoom** lewat OBS Virtual Camera (halaman `?output`). Pengaturan di Chrome otomatis kesalin ke OBS, kamera NVIDIA Broadcast dipilih otomatis.
 - **Format baru:** 9:16 TikTok, 16:9 Discord, 4:3.
 - **UI dirombak:** panel kontrol baru, status jelas (loading / error / kosong), dukung reduced motion.
@@ -50,11 +51,11 @@ LyricCam bisa baca lagu yang lagi diputar di Spotify desktop atau YouTube (Chrom
 
 Matiin "Deteksi otomatis" kalau mau nyari lirik manual (ada di "Cari lirik manual (opsional)").
 
-### Lagu dari Discord (opsional)
+### Lagu dari Discord (beta, opsional)
 
 LyricCam juga bisa baca judul lagu dari pesan bot musik di Discord. Opsi ini mati secara default.
 
-1. Nyalain dulu "Deteksi otomatis", lalu centang **Baca lagu dari Discord (bot musik)** di bagian Sumber lagu.
+1. Nyalain dulu "Deteksi otomatis", lalu centang **Baca lagu dari Discord (beta, bot musik)** di bagian Sumber lagu.
 2. Pastiin channel teks tempat bot musik nulis judul lagu sudah kebuka di jendela Discord. Jendelanya boleh ketutup aplikasi lain, tapi jangan diperkecil (minimize).
 3. Lagu dari Spotify, YouTube, atau pemutar lain tetap diutamakan selama lagunya diputar. Lagu dari Discord dipakai kalau tidak ada yang diputar.
 4. Yang dibaca cuma pesan yang ditandai APP/BOT. Tidak ada audio yang direkam, dan voice channel tidak disentuh. Yang keluar dari PC cuma judul dan artis, ke layanan lirik dan iTunes (buat cover).
@@ -191,7 +192,8 @@ I built this as a **learning project** — not a product. So don't expect polish
 - **Person in front of lyrics:** your body is cut out automatically (MediaPipe selfie segmenter) and drawn in front of the text.
 - **Automatic album art** from the iTunes Search API, used for the player card and as a blurred background when the camera is off.
 - **Automatic song detection** from Spotify desktop / YouTube through a Windows helper. Lyrics load by themselves and follow the player position. Manual search is now optional.
-- **Songs from Discord (optional):** titles are read from a music bot's messages in Discord. Can be switched on and off, default off.
+- **Songs from Discord (beta, optional):** titles are read from a music bot's messages in Discord. Can be switched on and off, default off. Still beta: songs from a friend's screen share are not detected yet.
+- **The `lyricam` command:** start the web app + helper from any folder (Windows).
 - **Use it as your camera in Discord/Zoom** through OBS Virtual Camera (the `?output` page). Settings from Chrome are copied to OBS, and the NVIDIA Broadcast camera is picked automatically.
 - **New formats:** 9:16 TikTok, 16:9 Discord, 4:3.
 - **Reworked UI:** new control panel, clear loading / error / empty states, reduced motion support.
@@ -216,11 +218,11 @@ LyricCam can read what's playing in Spotify desktop or YouTube (Chrome/Edge), an
 
 Turn off "Deteksi otomatis" to search lyrics manually instead (under "Cari lirik manual (opsional)").
 
-### Songs from Discord (optional)
+### Songs from Discord (beta, optional)
 
 LyricCam can also read song titles from a music bot's messages in Discord. This option is off by default.
 
-1. Turn on "Deteksi otomatis" first, then tick **Baca lagu dari Discord (bot musik)** under the Sumber lagu section.
+1. Turn on "Deteksi otomatis" first, then tick **Baca lagu dari Discord (beta, bot musik)** under the Sumber lagu section.
 2. Make sure the text channel where the music bot writes song titles is open in the Discord window. The window may be behind other apps, but do not minimize it.
 3. Songs from Spotify, YouTube, or another player still win while they are playing. A Discord song is used only when nothing else is playing.
 4. Only messages tagged APP/BOT are read. No audio is recorded, and voice channels are never touched. Only the title and artist leave your PC, sent to the lyric service and to iTunes (for the cover).
