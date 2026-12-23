@@ -129,6 +129,7 @@ lyriccam/
 │   │   ├── cleanTrack.js   # rapihin judul YouTube (Official Video, VEVO, feat.)
 │   │   └── ...             # youtube/spotify/manual (eksperimen lama)
 │   └── sync/remote.js      # sinkron pengaturan Chrome ke output OBS
+├── bin/lyricam.ps1         # perintah `lyricam` (start/stop/restart/status)
 ├── bridge/
 │   ├── start-bridge.cmd    # jalanin helper deteksi lagu (Windows)
 │   ├── lyricam-bridge.ps1  # helper: /now-playing, /settings, /output-status
@@ -138,6 +139,22 @@ lyriccam/
 ```
 
 ### Jalanin lokal
+
+**Windows (paling gampang, butuh Python 3):** pasang perintah `lyricam` sekali, habis itu bisa dipanggil dari folder mana pun.
+
+```powershell
+git clone https://github.com/mufqimuf/lyriccam.git
+powershell -ExecutionPolicy Bypass -File lyriccam\bin\lyricam.ps1 install
+```
+
+```powershell
+lyricam           # nyalain web + helper, terus buka browser
+lyricam stop      # matiin
+lyricam restart   # pakai ini habis git pull
+lyricam status    # cek yang lagi jalan
+```
+
+**Manual / OS lain:**
 
 ```bash
 git clone git@github.com:mufqimuf/lyriccam.git
@@ -278,6 +295,7 @@ lyriccam/
 │   │   ├── cleanTrack.js   # cleans YouTube titles (Official Video, VEVO, feat.)
 │   │   └── ...             # youtube/spotify/manual (older experiments)
 │   └── sync/remote.js      # syncs Chrome settings to the OBS output
+├── bin/lyricam.ps1         # the `lyricam` command (start/stop/restart/status)
 ├── bridge/
 │   ├── start-bridge.cmd    # starts the song detection helper (Windows)
 │   ├── lyricam-bridge.ps1  # helper: /now-playing, /settings, /output-status
@@ -287,6 +305,22 @@ lyriccam/
 ```
 
 ### Run locally
+
+**Windows (easiest, needs Python 3):** install the `lyricam` command once, then call it from any folder.
+
+```powershell
+git clone https://github.com/mufqimuf/lyriccam.git
+powershell -ExecutionPolicy Bypass -File lyriccam\bin\lyricam.ps1 install
+```
+
+```powershell
+lyricam           # start web + helper, then open the browser
+lyricam stop      # stop both
+lyricam restart   # use this after git pull
+lyricam status    # see what is running
+```
+
+**Manual / other OS:**
 
 ```bash
 git clone git@github.com:mufqimuf/lyriccam.git
