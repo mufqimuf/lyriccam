@@ -2,6 +2,7 @@
   "name": "lyricam",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "test": "node test/run_tests.mjs && node --test src/sources/sources.test.mjs && powershell -NoProfile -ExecutionPolicy Bypass -File test/discord-reader.tests.ps1",

@@ -171,6 +171,8 @@ npm test    # parser LRC + karaoke clock + live fetch LRCLIB + modul sources/bri
 
 ## Legal note
 
+Kodenya pakai [Lisensi MIT](LICENSE). Itu cuma buat kodenya, bukan liriknya.
+
 Lirik itu copyrighted. LRCLIB itu database kontribusi user (unofficial). Buat personal/karaoke sendiri sih aman, tapi kalau mau komersial, cari lisensi lirik dulu (Musixmatch atau sejenisnya).
 
 ---

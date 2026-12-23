@@ -171,6 +171,8 @@ npm test    # LRC parser + karaoke clock + live LRCLIB fetch + sources/bridge/sy
 
 ## Legal note
 
+The code is released under the [MIT License](LICENSE). That covers the code only, not the lyrics.
+
 Lyrics are copyrighted. LRCLIB is a user-contributed (unofficial) database. Fine for personal karaoke use, but if you go commercial, get a proper lyrics license first (Musixmatch or similar).
 
 ---
