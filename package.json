@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node test/run_tests.mjs && node --test src/sources/sources.test.mjs",
+    "test": "node test/run_tests.mjs && node --test src/sources/sources.test.mjs && powershell -NoProfile -ExecutionPolicy Bypass -File test/discord-reader.tests.ps1",
     "serve": "python -m http.server 8770"
   }
 }

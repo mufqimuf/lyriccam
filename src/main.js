@@ -12,7 +12,7 @@ import { drawCover } from './render/draw.js';
 import { Recorder } from './record/recorder.js';
 import { Share } from './record/share.js';
 import { createBridgeSource } from './sources/bridge.js';
-import { cleanTrack, isBrowserApp } from './sources/cleanTrack.js';
+import { cleanTrack, isTitleOnlyApp } from './sources/cleanTrack.js';
 import { createRemote } from './sync/remote.js';
 
 const $ = (id) => document.getElementById(id);
@@ -46,6 +46,8 @@ const bridgeHelpEl = $('bridgeHelp');
 const btnOffsetMinus = $('btnOffsetMinus');
 const btnOffsetPlus = $('btnOffsetPlus');
 const offsetLabelEl = $('offsetLabel');
+const chkDiscord = $('chkDiscord');
+const discordStatusEl = $('discordStatus');
 
 const BG = '#0b0d11';
 const DEFAULT_COLOR = 'rgb(60,72,92)';
@@ -56,6 +58,7 @@ const KEY_THEME = 'lyriccam:theme';
 const KEY_FORMAT = 'lyriccam:format';
 const KEY_AUTO = 'lyriccam:auto';
 const KEY_OFFSET = 'lyriccam:offset';
+const KEY_DISCORD = 'lyriccam:discord';
 const OFFSET_STEP = 0.5;
 const OFFSET_LIMIT = 10;
 
@@ -78,10 +81,12 @@ let lastBlob = null;
 let lastName = '';
 let lyricsReq = 0;          // id permintaan lirik terakhir; hasil permintaan lama dibuang
 let autoOn = readPref(KEY_AUTO, ['1', '0'], '1') === '1';
+let discordOn = readPref(KEY_DISCORD, ['1', '0'], '0') === '1'; // baca lagu dari bot musik Discord
+let discordState = null;    // state terakhir dari helper: ok | no-app | ... | missing (null = belum ada)
 let offset = readOffset();  // geser sinkron lirik (detik), clamp -10..10
 let currentKey = null;      // kunci lagu dari pemutar yang sedang aktif
 let loadedKey = null;       // kunci lagu yang lirik-nya termuat dari pemutar (null = bukan)
-const bridge = createBridgeSource();
+const bridge = createBridgeSource({ discord: discordOn });
 
 // ---------- mode output OBS (?output / ?obs) dan relay ke Chrome ----------
 const params = new URLSearchParams(location.search);
@@ -412,7 +417,7 @@ async function onAutoTrack(t) {
   loadedKey = null;
   resetPlayback();
   setLyrics([], false, 0, '');
-  setAutoStatus(`Dari ${t.appLabel}: ${t.title} - ${t.artist}`);
+  setAutoStatus(t.artist ? `Dari ${t.appLabel}: ${t.title} - ${t.artist}` : `Dari ${t.appLabel}: ${t.title}`);
   inArtist.value = t.artist;
   inTitle.value = t.title;
   setStatus('Mencari lirik...');
@@ -421,7 +426,7 @@ async function onAutoTrack(t) {
   let outcome = await loadLyrics({ artist: t.artist, title: t.title, duration, origin: 'auto' });
   if (outcome === 'stale' || key !== currentKey) return;
 
-  const alt = isBrowserApp(t.app) ? retryPair(t) : null;
+  const alt = isTitleOnlyApp(t.app) ? retryPair(t) : null;
   if ((outcome === 'error' || outcome === 'empty') && alt && alt.artist && alt.title
       && (alt.artist !== t.artist || alt.title !== t.title)) {
     outcome = await loadLyrics({ artist: alt.artist, title: alt.title, duration, origin: 'auto' });
@@ -735,6 +740,7 @@ function scheduleSettingsPush() {
       depth: chkDepth.checked ? 1 : 0,
       offset,
       autoDetect: autoOn,
+      discord: discordOn,
       v: 1,
     });
   }, 150);
@@ -756,6 +762,7 @@ function applyRemote(s) {
     setOffset(s.offset);
   }
   if (typeof s.autoDetect === 'boolean' && s.autoDetect !== autoOn) setAuto(s.autoDetect);
+  if (typeof s.discord === 'boolean' && s.discord !== discordOn) setDiscord(s.discord);
 }
 
 function applyUrlOverrides() {
@@ -869,6 +876,7 @@ bridge.on('status', ({ connected }) => {
     pauseIfFollowing();
   }
   applyFollowLock();
+  refreshDiscordUi();
 });
 bridge.on('idle', () => {
   if (!autoOn) return;
@@ -881,6 +889,48 @@ bridge.on('track', (t) => {
 bridge.on('tick', (t) => {
   if (autoOn) onBridgeTick(t);
 });
+bridge.on('discord', ({ state }) => {
+  discordState = state;
+  refreshDiscordUi();
+});
+
+// Teks status Discord. Kunci: autoOff | off | helper | starting | state dari helper.
+const DISCORD_TEXT = {
+  autoOff: 'Nyalakan Deteksi otomatis dulu.',
+  off: 'Mati. Kalau dinyalakan, LyricCam membaca pesan bot musik di jendela Discord. Suara tidak direkam.',
+  helper: 'Helper belum jalan. Jalankan helper dulu, lalu coba lagi.',
+  starting: 'Membaca Discord...',
+  'no-app': 'Discord belum dibuka.',
+  minimized: 'Jendela Discord sedang diperkecil. Buka jendelanya, boleh di belakang aplikasi lain.',
+  'no-chat': 'Buka channel teks tempat bot musik menulis judul lagu.',
+  'no-track': 'Channel terbaca, belum ada lagu dari bot musik.',
+  ok: 'Lagu dari bot musik terbaca.',
+  error: 'Discord tidak bisa dibaca.',
+  missing: 'Helper versi lama. Jalankan ulang helper.',
+};
+
+// Checkbox Discord hanya aktif kalau Deteksi otomatis menyala.
+function refreshDiscordUi() {
+  chkDiscord.checked = discordOn;
+  chkDiscord.disabled = !autoOn;
+  let key;
+  if (!autoOn) key = 'autoOff';
+  else if (!discordOn) key = 'off';
+  else if (!bridge.connected) key = 'helper';
+  else key = discordState || 'starting';
+  discordStatusEl.textContent = DISCORD_TEXT[key] || DISCORD_TEXT.error;
+}
+
+function setDiscord(on) {
+  discordOn = on;
+  savePref(KEY_DISCORD, on ? '1' : '0');
+  discordState = null;
+  bridge.setDiscord(on);
+  refreshDiscordUi();
+  scheduleSettingsPush();
+}
+
+chkDiscord.addEventListener('change', () => setDiscord(chkDiscord.checked));
 
 // Dipakai checkbox Deteksi otomatis dan juga pengaturan dari output OBS.
 function setAuto(on) {
@@ -900,6 +950,7 @@ function setAuto(on) {
     bridgeHelpEl.hidden = true;
   }
   applyFollowLock();
+  refreshDiscordUi();
   scheduleSettingsPush();
 }
 
@@ -909,6 +960,7 @@ btnOffsetMinus.addEventListener('click', () => setOffset(offset - OFFSET_STEP));
 btnOffsetPlus.addEventListener('click', () => setOffset(offset + OFFSET_STEP));
 
 chkAuto.checked = autoOn;
+refreshDiscordUi();
 offsetLabelEl.textContent = fmtOffset(offset);
 if (autoOn) {
   setAutoStatus('Mencari helper...');

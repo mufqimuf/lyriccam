@@ -12,6 +12,7 @@ export function createBridgeSource({
   url = 'http://localhost:8771/now-playing',
   interval = 1000,
   fetchImpl = fetch,
+  discord = false,
 } = {}) {
   const emitter = new Emitter();
   let session = 0;          // naik tiap start/stop; rantai poll lama berhenti kalau tidak cocok
@@ -22,8 +23,27 @@ export function createBridgeSource({
   let failures = 0;
   let lastTrackKey = null;
   let lastIdleReason = null;
+  let discordOn = Boolean(discord);
+  let lastDiscordState = null;
+
+  // Dengan Discord menyala, URL dapat ?discord=1 (menghormati query yang sudah ada).
+  function requestUrl() {
+    if (!discordOn) return url;
+    return url + (url.includes('?') ? '&' : '?') + 'discord=1';
+  }
+
+  function handleDiscordState(data) {
+    if (!discordOn) return;
+    // Helper lama tidak mengirim field discord sama sekali.
+    const state = typeof data.discord === 'string' ? data.discord : 'missing';
+    if (state !== lastDiscordState) {
+      lastDiscordState = state;
+      emitter.emit('discord', { state });
+    }
+  }
 
   function handleOk(data) {
+    handleDiscordState(data);
     if (!data.ok) {
       const reason = data.reason || 'idle';
       if (reason !== lastIdleReason) {
@@ -68,7 +88,7 @@ export function createBridgeSource({
     let data = null;
     let failReason = null;
     try {
-      const res = await fetchImpl(url, { signal: ctrl.signal, cache: 'no-store' });
+      const res = await fetchImpl(requestUrl(), { signal: ctrl.signal, cache: 'no-store' });
       if (!res.ok) {
         failReason = `http-${res.status}`;
       } else {
@@ -125,9 +145,16 @@ export function createBridgeSource({
     inflight = null;
   }
 
+  // Nyalakan/matikan pembacaan Discord. Mengulang memori state supaya event baru terkirim.
+  function setDiscord(on) {
+    discordOn = Boolean(on);
+    lastDiscordState = null;
+  }
+
   return {
     start,
     stop,
+    setDiscord,
     on: (evt, cb) => emitter.on(evt, cb),
     get connected() {
       return connected === true;

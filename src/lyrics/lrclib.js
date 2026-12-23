@@ -81,6 +81,28 @@ async function lrclibSearch(artist, title) {
   return scored[0].r;
 }
 
+// Tanpa artis (mis. judul dari Discord): cari dengan judul saja.
+// Kalau durasi diketahui: ambil hasil yang durasinya dalam 5 detik. Kalau tidak, hanya hasil
+// dengan trackName sama persis (tanpa memedulikan huruf besar/kecil). Kalau tidak ada, null.
+async function lrclibSearchByTitle(title, duration) {
+  const want = String(title || '').trim();
+  const results = await fetchJson(`https://lrclib.net/api/search?q=${encodeURIComponent(want)}`);
+  if (!Array.isArray(results) || !results.length) return null;
+  let pool;
+  if (duration) {
+    pool = results.filter((r) => Number.isFinite(Number(r.duration))
+      && Math.abs(Number(r.duration) - duration) <= 5);
+  } else {
+    const lower = want.toLowerCase();
+    pool = results.filter((r) => String(r.trackName || '').trim().toLowerCase() === lower);
+  }
+  if (!pool.length) return null;
+  const scored = pool
+    .map((r) => ({ r, score: (r.syncedLyrics ? 2 : 0) + (r.plainLyrics ? 1 : 0) }))
+    .sort((a, b) => b.score - a.score);
+  return scored[0].r;
+}
+
 // Step 3: lyrics.ovh — plain only, timeout 8s
 async function lyricsOvh(artist, title) {
   const url = `https://api.lyrics.ovh/v1/${encodeURIComponent(artist)}/${encodeURIComponent(title)}`;
@@ -108,18 +130,23 @@ export function cacheKey(artist, title, album, duration) {
  *   synced: bool, instrumental: bool, track: {...} }
  * Throws kalau semua gagal.
  */
-export async function fetchLyrics({ artist, title, album = '', duration = null }) {
-  if (!artist || !title) throw new Error('artist & title wajib');
+export async function fetchLyrics({ artist = '', title, album = '', duration = null }) {
+  const hasArtist = String(artist || '').trim() !== '';
+  if (!title || !String(title).trim()) throw new Error('judul wajib');
 
-  const key = cacheKey(artist, title, album, duration);
+  const key = cacheKey(artist || '', title, album, duration);
   const hit = cacheGet(key);
   if (hit) return { ...hit, source: 'cache' };
 
-  const steps = [
-    ['lrclib-get', () => lrclibGet(artist, title, album, duration)],
-    ['lrclib-search', () => lrclibSearch(artist, title)],
-    ['lyrics.ovh', () => lyricsOvh(artist, title)],
-  ];
+  const steps = hasArtist
+    ? [
+      ['lrclib-get', () => lrclibGet(artist, title, album, duration)],
+      ['lrclib-search', () => lrclibSearch(artist, title)],
+      ['lyrics.ovh', () => lyricsOvh(artist, title)],
+    ]
+    : [
+      ['lrclib-search', () => lrclibSearchByTitle(title, duration)],
+    ];
 
   let lastErr = null;
   for (const [name, fn] of steps) {

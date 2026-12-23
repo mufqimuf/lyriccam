@@ -10,8 +10,9 @@ import { extractVideoId } from './youtube.js';
 import { normalizeTrack, trackKey } from './lyricSource.js';
 import { loadOffset } from './sourceManager.js';
 import { createManualSource, parseDuration } from './manual.js';
-import { appLabel, isBrowserApp, cleanTrack } from './cleanTrack.js';
+import { appLabel, isBrowserApp, isTitleOnlyApp, cleanTrack } from './cleanTrack.js';
 import { createBridgeSource } from './bridge.js';
+import { fetchLyrics } from '../lyrics/lrclib.js';
 import { createRemote } from '../sync/remote.js';
 
 // ---- MOCK (shape per Spotify Web API docs) ----
@@ -298,4 +299,189 @@ test('remote aborts a hanging fetch after the timeout and returns null', async (
   assert.equal(await remote.pullSettings(), null);
   assert.equal(await remote.pushSettings({ theme: 'x' }), false);
   assert.ok(Date.now() - started < 3000);
+});
+
+// ---- Discord (UNIT-003) ----
+// Data uji dibuat-buatan. Tidak ada teks pesan Discord nyata di sini.
+
+test('appLabel maps Discord and isTitleOnlyApp covers browsers and Discord', () => {
+  assert.equal(appLabel('Discord'), 'Discord');
+  assert.equal(isBrowserApp('Discord'), false);
+  assert.equal(isTitleOnlyApp('Discord'), true);
+  assert.equal(isTitleOnlyApp('Chrome'), true);
+  assert.equal(isTitleOnlyApp('Spotify.exe'), false);
+});
+
+test('cleanTrack splits Artist - Title for Discord only when artist is empty', () => {
+  assert.deepEqual(
+    cleanTrack({ title: 'Mock Artist - Mock Title', artist: '', app: 'Discord' }),
+    { title: 'Mock Title', artist: 'Mock Artist' },
+  );
+  assert.deepEqual(
+    cleanTrack({ title: 'Mock Artist - Mock Title', artist: 'Given Artist', app: 'Discord' }),
+    { title: 'Mock Artist - Mock Title', artist: 'Given Artist' },
+  );
+  assert.deepEqual(
+    cleanTrack({ title: 'Plain Title', artist: '', app: 'Discord' }),
+    { title: 'Plain Title', artist: '' },
+  );
+});
+
+test('cleanTrack keeps Spotify and Discord-with-artist behaviour unchanged for dash titles', () => {
+  assert.equal(cleanTrack({ title: 'A - B', artist: '', app: 'Spotify.exe' }).title, 'A - B');
+  assert.equal(cleanTrack({ title: 'A - B', artist: 'X', app: 'Chrome' }).title, 'B');
+});
+
+// Bridge: fetch palsu yang mencatat URL dan mengembalikan payload berurutan (yang terakhir diulang).
+function urlRecorder(payloads) {
+  const calls = [];
+  let i = 0;
+  const fn = async (url) => {
+    calls.push(String(url));
+    const p = payloads[Math.min(i, payloads.length - 1)];
+    i += 1;
+    return { ok: true, status: 200, json: async () => p };
+  };
+  return { fn, calls };
+}
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+
+test('bridge URL unchanged when Discord is off; adds discord=1 when on and respects query', async () => {
+  const off = urlRecorder([{ ok: false, reason: 'no-session', at: 1 }]);
+  const srcOff = createBridgeSource({ interval: 5, fetchImpl: off.fn });
+  srcOff.start();
+  await pause(25);
+  srcOff.stop();
+  assert.equal(off.calls[0], 'http://localhost:8771/now-playing');
+
+  const on = urlRecorder([{ ok: false, reason: 'no-session', discord: 'no-app', at: 1 }]);
+  const srcOn = createBridgeSource({ interval: 5, fetchImpl: on.fn, discord: true });
+  srcOn.start();
+  await pause(25);
+  srcOn.stop();
+  assert.equal(on.calls[0], 'http://localhost:8771/now-playing?discord=1');
+
+  const withQuery = urlRecorder([{ ok: false, reason: 'x', discord: 'no-app', at: 1 }]);
+  const srcQ = createBridgeSource({ url: 'http://h/now-playing?a=1', interval: 5, fetchImpl: withQuery.fn });
+  srcQ.setDiscord(true);
+  srcQ.start();
+  await pause(25);
+  srcQ.stop();
+  assert.equal(withQuery.calls[0], 'http://h/now-playing?a=1&discord=1');
+});
+
+test('bridge setDiscord toggles URL and emits discord state on change only', async () => {
+  const rec = urlRecorder([
+    { ok: false, reason: 'idle', discord: 'no-app', at: 1 },
+    { ok: false, reason: 'idle', discord: 'no-app', at: 2 },
+    { ok: true, app: 'Discord', title: 'T', artist: '', durationSec: 0, positionSec: 0, playing: true, discord: 'ok', at: 3 },
+  ]);
+  const src = createBridgeSource({ interval: 5, fetchImpl: rec.fn });
+  const states = [];
+  src.on('discord', (d) => states.push(d.state));
+  src.setDiscord(true);
+  src.start();
+  await pause(60);
+  src.stop();
+  assert.deepEqual(states, ['no-app', 'ok']);
+  assert.ok(rec.calls.every((u) => u.endsWith('?discord=1')));
+
+  // setDiscord(on) mereset memori: state yang sama dikirim lagi.
+  src.setDiscord(false);
+  src.setDiscord(true);
+  const before = rec.calls.length;
+  src.start();
+  await pause(20);
+  src.stop();
+  assert.ok(rec.calls.length > before);
+  assert.deepEqual(states, ['no-app', 'ok', 'ok']);
+});
+
+test('bridge reports missing when Discord is on but helper sends no discord field', async () => {
+  const rec = urlRecorder([{ ok: false, reason: 'no-session', at: 1 }]);
+  const src = createBridgeSource({ interval: 5, fetchImpl: rec.fn, discord: true });
+  const states = [];
+  src.on('discord', (d) => states.push(d.state));
+  src.start();
+  await pause(25);
+  src.stop();
+  assert.deepEqual(states, ['missing']);
+});
+
+// lrclib: fetch dan localStorage palsu.
+function withLrclib(routes, fn) {
+  const store = new Map();
+  const savedLs = globalThis.localStorage;
+  const savedFetch = globalThis.fetch;
+  globalThis.localStorage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k),
+  };
+  const calls = [];
+  globalThis.fetch = async (url) => {
+    const u = String(url);
+    calls.push(u);
+    const hit = routes.find((r) => u.includes(r.match));
+    const body = hit ? hit.body : null;
+    const status = hit && hit.status ? hit.status : (body === null ? 404 : 200);
+    return { ok: status >= 200 && status < 300, status, headers: new Map(), json: async () => body };
+  };
+  return fn(calls).finally(() => {
+    globalThis.localStorage = savedLs;
+    globalThis.fetch = savedFetch;
+  });
+}
+
+test('fetchLyrics with empty artist searches by title only, never get or lyrics.ovh', async () => {
+  await withLrclib([
+    { match: '/api/search', body: [
+      { trackName: 'Other Song', duration: 200, syncedLyrics: '[00:01.00] wrong' },
+      { trackName: 'Mock Title Alpha', duration: 201, syncedLyrics: '[00:01.00] line one\n[00:03.00] line two' },
+      { trackName: 'Mock Title Alpha', duration: 260, syncedLyrics: '[00:01.00] far' },
+    ] },
+  ], async (calls) => {
+    const out = await fetchLyrics({ artist: '', title: 'Mock Title Alpha', duration: 200 });
+    assert.equal(out.source, 'lrclib-search');
+    assert.equal(out.synced, true);
+    assert.ok(calls.every((u) => !u.includes('/api/get') && !u.includes('lyrics.ovh')));
+    assert.ok(calls[0].includes('/api/search?q=Mock%20Title%20Alpha'));
+  });
+});
+
+test('fetchLyrics with empty artist and no duration accepts only exact trackName', async () => {
+  await withLrclib([
+    { match: '/api/search', body: [
+      { trackName: 'Mock Title Beta Extended', plainLyrics: 'nope' },
+      { trackName: 'mock title beta', plainLyrics: 'yes line' },
+    ] },
+  ], async () => {
+    const out = await fetchLyrics({ artist: '', title: 'Mock Title Beta' });
+    assert.equal(out.source, 'lrclib-search');
+    assert.equal(out.lines[0].text, 'yes line');
+  });
+  await withLrclib([
+    { match: '/api/search', body: [{ trackName: 'Mock Title Gamma Extended', plainLyrics: 'x' }] },
+  ], async () => {
+    await assert.rejects(fetchLyrics({ artist: '', title: 'Mock Title Gamma' }));
+  });
+});
+
+test('fetchLyrics with empty artist and duration returns nothing when no result is within 5 s', async () => {
+  await withLrclib([
+    { match: '/api/search', body: [{ trackName: 'Mock Title Delta', duration: 300, plainLyrics: 'x' }] },
+  ], async () => {
+    await assert.rejects(fetchLyrics({ artist: '', title: 'Mock Title Delta', duration: 200 }));
+  });
+});
+
+test('fetchLyrics still requires a title and keeps the artist path (get first)', async () => {
+  await assert.rejects(fetchLyrics({ artist: 'Someone', title: '' }));
+  await withLrclib([
+    { match: '/api/get', body: { trackName: 'Mock Title Eps', artistName: 'Someone', syncedLyrics: '[00:01.00] a' } },
+  ], async (calls) => {
+    const out = await fetchLyrics({ artist: 'Someone', title: 'Mock Title Eps', duration: 100 });
+    assert.equal(out.source, 'lrclib-get');
+    assert.ok(calls[0].includes('/api/get?'));
+  });
 });

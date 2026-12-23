@@ -8,6 +8,11 @@
 #   GET http://localhost:8771/now-playing
 #   -> { ok, app, title, artist, album, durationSec, positionSec, playing, at }
 #      ok=false + reason kalau tidak ada yang diputar.
+#   GET http://localhost:8771/now-playing?discord=1   (hanya dari origin yang diizinkan)
+#   -> sama seperti di atas, tapi kalau media Windows tidak sedang memutar, dipakai lagu
+#      dari pesan bot musik di jendela Discord (discord-reader.ps1, baca UIA, tanpa audio).
+#      Tambahan field: discord = ok | no-app | minimized | no-chat | no-track | starting | error
+#      Tanpa origin yang diizinkan, parameter discord diabaikan.
 #   GET/POST http://localhost:8771/settings       (relay pengaturan Chrome -> output OBS)
 #   GET/POST http://localhost:8771/output-status  (status output OBS -> Chrome)
 #   POST hanya dari origin yang diizinkan, body JSON maks 8 KB, disimpan di memori saja.
@@ -99,6 +104,54 @@ function Send-Json($res, [string]$json) {
   $res.OutputStream.Write($bytes, 0, $bytes.Length)
 }
 
+# Pembaca pesan bot musik Discord (opsional). Kalau file gagal dimuat, helper tetap jalan
+# dan ?discord=1 menjawab state "error".
+$DiscordLoaded = $false
+$script:DiscordReader = $null
+try {
+  . (Join-Path $PSScriptRoot 'discord-reader.ps1')
+  $DiscordLoaded = $true
+} catch {
+  $DiscordLoaded = $false
+}
+
+# Untuk ?discord=1: pakai media Windows dulu; kalau tidak sedang diputar, pakai lagu Discord.
+# Hanya membaca snapshot terakhir, tidak pernah menunggu UIA.
+function Resolve-DiscordNowPlaying($std) {
+  if (-not $DiscordLoaded) { $std['discord'] = 'error'; return $std }
+  try {
+    if ($null -eq $script:DiscordReader) {
+      $script:DiscordReader = Start-DiscordReader -ScriptPath (Join-Path $PSScriptRoot 'discord-reader.ps1')
+    }
+    $snap = Get-DiscordSnapshot -Reader $script:DiscordReader
+  } catch {
+    $std['discord'] = 'error'; return $std
+  }
+  $state = [string]$snap.state
+  if ($std['ok'] -and $std['playing']) { $std['discord'] = $state; return $std }
+  $t = $snap.track
+  if ($null -eq $t) { $std['discord'] = $state; return $std }
+
+  $nowMs = [DateTimeOffset]::Now.ToUnixTimeMilliseconds()
+  $posSec = ($nowMs - [int64]$t.startMs) / 1000.0
+  if ($posSec -lt 0) { $posSec = 0 }
+  $durSec = [double]$t.durationSec
+  if ($durSec -gt 0 -and $posSec -gt $durSec) { $posSec = $durSec }
+  return @{
+    ok          = $true
+    reason      = $null
+    app         = 'Discord'
+    title       = [string]$t.title
+    artist      = [string]$t.artist
+    album       = ''
+    durationSec = [math]::Round($durSec, 3)
+    positionSec = [math]::Round($posSec, 3)
+    playing     = $true
+    at          = $nowMs
+    discord     = $state
+  }
+}
+
 # Penyimpanan kecil di memori untuk relay pengaturan Chrome <-> OBS.
 $script:Store = @{ '/settings' = $null; '/output-status' = $null }
 
@@ -130,6 +183,8 @@ try {
       $res.StatusCode = 204
     } elseif ($path -eq '/now-playing') {
       try { $body = Get-NowPlaying } catch { $body = @{ ok = $false; reason = 'error'; error = "$($_.Exception.Message)" } }
+      $wantDiscord = ($req.Url.Query -match '(^|[?&])discord=1(&|$)') -and ($origin -and $AllowedOrigins -contains $origin)
+      if ($wantDiscord) { $body = Resolve-DiscordNowPlaying $body }
       Send-Json $res ($body | ConvertTo-Json -Compress)
     } elseif ($script:Store.ContainsKey($path)) {
       # /settings: halaman kontrol (Chrome) -> halaman output (OBS)
@@ -158,4 +213,7 @@ try {
   }
 } finally {
   $listener.Stop()
+  if ($DiscordLoaded -and $null -ne $script:DiscordReader) {
+    try { Stop-DiscordReader -Reader $script:DiscordReader } catch { }
+  }
 }
