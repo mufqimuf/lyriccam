@@ -1,5 +1,14 @@
 // "Kartu player": kartu now-playing gelap bergaya ponsel, lirik besar di atas cover.
 import { roundRect, wrapText, fitFont, drawArt, drawControls, drawStar, fmtTime, ellipsize, FONT_SANS } from '../draw.js';
+import { hexOf, paint, rgba } from '../colors.js';
+import { shiftOf } from '../placement.js';
+
+const COLORS = [
+  { key: 'lyric', label: 'Lirik', def: '#ffffff', on: '#1b1c20' },
+  { key: 'title', label: 'Judul lagu', def: '#ffffff', on: '#1b1c20' },
+  { key: 'artist', label: 'Artis', def: '#ffffff', alpha: 0.6, on: '#1b1c20' },
+  { key: 'time', label: 'Waktu', def: '#ffffff', alpha: 0.6, on: '#1b1c20' },
+];
 
 function cardRect(f) {
   const { w, h, u } = f;
@@ -23,6 +32,9 @@ export default {
   id: 'player-card',
   label: 'Kartu player',
   depth: true,
+  colors: COLORS,
+  avoid: true,
+  lyricsLayer: 'back',
 
   drawBack(ctx, f) {
     if (!f) return;
@@ -36,6 +48,8 @@ export default {
     const innerW = cw - 2 * p;
 
     ctx.save();
+    const sh = shiftOf(f);
+    if (sh.x || sh.y) ctx.translate(sh.x, sh.y);
 
     // badan kartu
     ctx.save();
@@ -82,9 +96,9 @@ export default {
       ctx.translate(cx, cy);
       ctx.scale(scale, scale);
       ctx.translate(-cx, -cy);
-      ctx.shadowColor = 'rgba(255,255,255,0.35)';
+      ctx.shadowColor = rgba(hexOf(f, COLORS, 'lyric'), 0.35);
       ctx.shadowBlur = 2 * u;
-      ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = paint(f, COLORS, 'lyric');
       lines.forEach((ln, i) => ctx.fillText(ln, cx, startY + i * lh));
       ctx.restore();
     }
@@ -95,10 +109,10 @@ export default {
     ctx.textBaseline = 'top';
     const y0 = coverY + side + 3.5 * u;
     ctx.font = `800 ${4 * u}px ${FONT_SANS}`;
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = paint(f, COLORS, 'title');
     ctx.fillText(ellipsize(ctx, tr.title || 'Belum ada lagu', innerW), coverX, y0);
     ctx.font = `400 ${3.2 * u}px ${FONT_SANS}`;
-    ctx.fillStyle = 'rgba(255,255,255,0.6)';
+    ctx.fillStyle = paint(f, COLORS, 'artist');
     ctx.fillText(ellipsize(ctx, tr.artist || '', innerW), coverX, y0 + 5 * u);
 
     // waktu + progress bar
@@ -106,7 +120,7 @@ export default {
     const frac = duration > 0 ? clamp01(f.t / duration) : 0;
     const timeY = y0 + 9 * u;
     ctx.font = `400 ${2.6 * u}px ${FONT_SANS}`;
-    ctx.fillStyle = 'rgba(255,255,255,0.6)';
+    ctx.fillStyle = paint(f, COLORS, 'time');
     ctx.fillText(fmtTime(f.t), coverX, timeY);
     if (duration > 0) {
       ctx.textAlign = 'right';
@@ -131,6 +145,19 @@ export default {
     drawControls(ctx, x + cw / 2, rowY, 5 * u, f.playing, '#ffffff');
 
     ctx.restore();
+  },
+
+  // kartu utuh yang bergerak: seluruh kartu adalah blok dan area tulisan = cover
+  block(ctx, f) {
+    if (!f) return null;
+    const { x, y, cw, ch } = cardRect(f);
+    const p = 4 * f.u;
+    const side = cw - 2 * p;
+    return {
+      bounds: { x, y, w: cw, h: ch },
+      focus: { x: x + p, y: y + p, w: side, h: side },
+      obstacles: [],
+    };
   },
 
   drawFront() {},
