@@ -35,6 +35,16 @@ Project ini gw buat sebagai **project belajar** — bukan produk. Jadi jangan he
 
 Rekam hasilnya pakai tombol **Rekam**, stop buat selesai — video-nya bakal otomatis ke-download (WebM di Chrome/Firefox, MP4 di Safari). Tombol **Bagikan video** buat langsung share ke WA/IG/mobile share sheet.
 
+## Warna tulisan, posisi, dan jangan tutupi wajah
+
+- **Warna per tema:** di bagian **Tampilan → Warna tulisan**, pilih warna buat tiap tulisan di tema yang lagi kepake. Tiap tema inget warnanya sendiri. **Kembali ke warna bawaan** ngereset tema yang lagi kepilih. Ada peringatan kalau warnanya susah dibaca di latar tema itu.
+- **Geser lirik:** di bagian **Posisi lirik**, geser *Kiri / kanan* dan *Atas / bawah*. Tiap tema inget posisinya sendiri. **Kembali ke posisi awal** ngereset posisinya.
+- **"Jangan tutupi wajah" (tracking wajah):** default mati. Kalau dinyalain, lirik minggir sendiri kalau bakal nutupin wajah lu.
+  - Cuma nyari di mana wajah berada. Ga tau siapa orangnya.
+  - Gambar kamera ga dikirim atau disimpan.
+  - Modelnya didownload dari Google dan jsDelivr pas pertama kali dipakai.
+  - Selama nyala, lirik ditaruh di depan orang biar tetap kebaca. Tema Lyrics wall ga ikut geser.
+
 ## Deteksi lagu otomatis
 
 LyricCam bisa baca lagu yang lagi diputar di Spotify desktop atau YouTube (Chrome/Edge), lalu lirik ngikutin pemutarnya.

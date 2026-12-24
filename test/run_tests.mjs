@@ -75,6 +75,8 @@ await new Promise((done) => {
   }, 150);
 });
 
+await import('./render.tests.mjs');
+
 // --- live LRCLIB chain (server context, real network) ---
 const res = await fetchLyrics({ artist: 'Coldplay', title: 'Fix You', duration: 295 });
 console.log('live fetch source:', res.source, '| synced:', res.synced, '| instrumental:', res.instrumental);

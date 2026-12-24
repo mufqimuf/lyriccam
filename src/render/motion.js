@@ -17,6 +17,8 @@
  * (camera video, dummy background, etc.). Caller owns the canvas & loop.
  */
 
+import { rgba } from './colors.js';
+
 const DEFAULTS = {
   fontSize: 56,
   color: '#ffffff',
@@ -96,11 +98,8 @@ function textOf(line) {
 /* Theme 1: subtitle — big bottom line with progressive karaoke fill  */
 /* ------------------------------------------------------------------ */
 
-export function renderSubtitle(ctx, w, h, text, progress, cfg, timeSec, reduced = false) {
-  if (!text) return;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-
+// Ukuran dan posisi satu baris subtitle (dipakai gambar dan blok penempatan).
+export function subtitleLayout(ctx, w, h, text, cfg) {
   const size = Math.min(cfg.fontSize, h * 0.1);
   const maxW = w * 0.86;
   // Shrink until it fits one line
@@ -114,6 +113,15 @@ export function renderSubtitle(ctx, w, h, text, progress, cfg, timeSec, reduced 
   const y = h - font * 1.5;
   const total = ctx.measureText(text).width;
   const x0 = w / 2 - total / 2;
+  return { font, y, total, x0 };
+}
+
+export function renderSubtitle(ctx, w, h, text, progress, cfg, timeSec, reduced = false) {
+  if (!text) return;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  const { font, y, total, x0 } = subtitleLayout(ctx, w, h, text, cfg);
   const cut = x0 + total * clamp01(progress);
 
   // Entrance pop: scale slightly in first 0.25s of a line (progress-based)
@@ -149,7 +157,8 @@ export function renderSubtitle(ctx, w, h, text, progress, cfg, timeSec, reduced 
 /* Theme 2: lyrics-wall — full-canvas lines behind the camera person   */
 /* ------------------------------------------------------------------ */
 
-export function renderWall(ctx, w, h, activeLine, state, timeSec) {
+// Baris yang tampil di wall + ukuran dan posisinya. null kalau tidak ada yang tampil.
+export function wallLayout(h, activeLine, state) {
   const cfg = state.cfg;
   // Keep the ORIGINAL line index with each entry, so the glow follows the active
   // index (not text equality: a repeated chorus line must not glow in every copy).
@@ -159,23 +168,32 @@ export function renderWall(ctx, w, h, activeLine, state, timeSec) {
     if (text) entries.push({ text, i });
   });
   const activeIdx = state.activeIndex;
-  let window;
+  let win;
   if (activeIdx >= 0 && entries.length) {
     const from = Math.max(0, activeIdx - 1);
-    window = entries.filter((e) => e.i >= from).slice(0, 5);
-    window = window.slice(0, Math.max(3, Math.min(5, entries.length)));
+    win = entries.filter((e) => e.i >= from).slice(0, 5);
+    win = win.slice(0, Math.max(3, Math.min(5, entries.length)));
   } else {
-    window = entries.slice(0, 5);
+    win = entries.slice(0, 5);
   }
-  if (!window.length) {
+  if (!win.length) {
     const fallback = textOf(activeLine);
-    if (!fallback) return;
-    window = [{ text: fallback, i: activeIdx }];
+    if (!fallback) return null;
+    win = [{ text: fallback, i: activeIdx }];
   }
 
-  const size = Math.min(cfg.fontSize * 0.8, h / (window.length + 1));
+  const size = Math.min(cfg.fontSize * 0.8, h / (win.length + 1));
   const lineH = size * 1.35;
-  const startY = h / 2 - (window.length - 1) * lineH / 2;
+  const startY = h / 2 - (win.length - 1) * lineH / 2;
+  return { window: win, size, lineH, startY };
+}
+
+export function renderWall(ctx, w, h, activeLine, state, timeSec) {
+  const cfg = state.cfg;
+  const L = wallLayout(h, activeLine, state);
+  if (!L) return;
+  const { window, size, lineH, startY } = L;
+  const activeIdx = state.activeIndex;
 
   window.forEach(({ text, i: origIdx }, i) => {
     const isGlow = origIdx === activeIdx;
@@ -203,11 +221,11 @@ export function renderWall(ctx, w, h, activeLine, state, timeSec) {
         ctx.fillText(text, 0, 0);
         ctx.restore();
       }
-      ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = cfg.activeColor || '#ffffff';
       ctx.fillText(text, 0, 0);
     } else {
       // Dim, blurred-ish background lines: low-alpha white with soft shadow
-      ctx.shadowColor = 'rgba(255,255,255,0.6)';
+      ctx.shadowColor = rgba(cfg.color, 0.6);
       ctx.shadowBlur = size * 0.35;
       ctx.globalAlpha *= 0.28;
       ctx.fillStyle = cfg.color;

@@ -35,6 +35,16 @@ I built this as a **learning project** — not a product. So don't expect polish
 
 Record with **Rekam**, click stop when done — the video auto-downloads (WebM on Chrome/Firefox, MP4 on Safari). Use **Bagikan video** to share straight to WhatsApp/IG/mobile share sheet.
 
+## Text colours, position, and keeping lyrics off your face
+
+- **Colours per theme:** under **Tampilan → Warna tulisan**, pick a colour for each text of the active theme. Every theme remembers its own colours. **Kembali ke warna bawaan** resets the current theme. A warning shows when a colour is hard to read on that theme's background.
+- **Move the lyrics:** under **Posisi lirik**, drag *Kiri / kanan* (left / right) and *Atas / bawah* (up / down). Every theme remembers its own position. **Kembali ke posisi awal** resets it.
+- **"Jangan tutupi wajah" (keep lyrics off the face):** off by default. When it is on, the lyrics move away when they would cover your face.
+  - It only finds where a face is. It does not know who the person is.
+  - Camera pictures are not sent or saved.
+  - The face model is downloaded from Google and jsDelivr the first time you use it.
+  - While it is on, the lyrics are drawn in front of the person, so they stay readable. The Lyrics wall theme is not moved.
+
 ## Automatic song detection
 
 LyricCam can read what's playing in Spotify desktop or YouTube (Chrome/Edge), and lyrics follow the player.

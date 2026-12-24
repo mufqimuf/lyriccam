@@ -14,6 +14,9 @@ import { Share } from './record/share.js';
 import { createBridgeSource } from './sources/bridge.js';
 import { cleanTrack, isTitleOnlyApp } from './sources/cleanTrack.js';
 import { createRemote } from './sync/remote.js';
+import { createFaceTracker } from './render/faces.js';
+import { sanitizeColors, resolveColors, isHardToRead } from './render/colors.js';
+import { sanitizePositions, shiftFromPos, shiftRange, createPlacer } from './render/placement.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('camCanvas');
@@ -48,6 +51,14 @@ const btnOffsetPlus = $('btnOffsetPlus');
 const offsetLabelEl = $('offsetLabel');
 const chkDiscord = $('chkDiscord');
 const discordStatusEl = $('discordStatus');
+const colorList = $('colorList');
+const colorWarn = $('colorWarn');
+const btnColorReset = $('btnColorReset');
+const posX = $('posX');
+const posY = $('posY');
+const btnPosReset = $('btnPosReset');
+const chkAvoid = $('chkAvoid');
+const avoidStatusEl = $('avoidStatus');
 
 const BG = '#0b0d11';
 const DEFAULT_COLOR = 'rgb(60,72,92)';
@@ -59,11 +70,28 @@ const KEY_FORMAT = 'lyriccam:format';
 const KEY_AUTO = 'lyriccam:auto';
 const KEY_OFFSET = 'lyriccam:offset';
 const KEY_DISCORD = 'lyriccam:discord';
+const KEY_COLORS = 'lyriccam:colors';
+const KEY_POSITIONS = 'lyriccam:positions';
+const KEY_AVOID = 'lyriccam:avoid';
+const AVOID_TEXT = {
+  off: 'Lirik pindah sendiri kalau menutupi wajah. Gambar kamera tetap di perangkat ini.',
+  noSource: 'Nyalakan kamera atau pakai video dulu.',
+  loading: 'Memuat pelacak wajah...',
+  error: 'Pelacak wajah tidak bisa dimuat. Lirik tetap di posisi biasa.',
+  ready: 'Tracking wajah aktif. Lirik tampil di depan orang supaya terbaca.',
+  wall: 'Tema Lyrics wall memenuhi layar, jadi liriknya tidak ikut menghindar.',
+};
 const OFFSET_STEP = 0.5;
 const OFFSET_LIMIT = 10;
 
 const reduceQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
 const segmenter = createSegmenter();
+const faceTracker = createFaceTracker();
+const placer = createPlacer();
+let faceLoading = false;
+let colorsView = null;      // cache f.colors: { id, src, value }
+let colorInputs = new Map(); // key slot -> input warna, untuk baris tema yang sedang tampil
+let colorRowsFor = null;     // id tema yang barisnya sudah dibuat
 
 let state = { lines: [], synced: false, duration: 0 };
 let clock = null;
@@ -83,6 +111,9 @@ let lyricsReq = 0;          // id permintaan lirik terakhir; hasil permintaan la
 let autoOn = readPref(KEY_AUTO, ['1', '0'], '1') === '1';
 let discordOn = readPref(KEY_DISCORD, ['1', '0'], '0') === '1'; // baca lagu dari bot musik Discord
 let discordState = null;    // state terakhir dari helper: ok | no-app | ... | missing (null = belum ada)
+let colors = sanitizeColors(readJson(KEY_COLORS), THEMES);       // { themeId: { slot: '#rrggbb' } }
+let positions = sanitizePositions(readJson(KEY_POSITIONS), THEMES); // { themeId: { x, y } } -1..1
+let avoidOn = readPref(KEY_AVOID, ['1', '0'], '0') === '1';      // lirik menghindari wajah
 let offset = readOffset();  // geser sinkron lirik (detik), clamp -10..10
 let currentKey = null;      // kunci lagu dari pemutar yang sedang aktif
 let loadedKey = null;       // kunci lagu yang lirik-nya termuat dari pemutar (null = bukan)
@@ -139,6 +170,18 @@ function savePref(key, value) {
   } catch {
     /* penyimpanan diblokir: abaikan */
   }
+}
+
+function readJson(key) {
+  try {
+    return JSON.parse(localStorage.getItem(key));
+  } catch {
+    return null;
+  }
+}
+
+function saveJson(key, value) {
+  savePref(key, JSON.stringify(value));
 }
 
 // Radio group helpers (role=radio + panah kiri/kanan/atas/bawah).
@@ -224,11 +267,28 @@ function frame() {
     playing,
     reduced: reduceQuery.matches,
     hasSource: Boolean(source),
+    colors: frameColors(),
   };
+
+  // Penempatan: blok lirik didorong menjauhi wajah (kalau fitur aktif), atau ke posisi manual.
+  const block = theme.block ? theme.block(ctx, f) : null;
+  if (block) {
+    const range = shiftRange(block.bounds, w, h, 2 * f.u);
+    const pos = positions[theme.id];
+    const home = pos ? shiftFromPos(pos, range) : { x: 0, y: 0 };
+    if (avoidActive()) {
+      const faces = faceTracker.update(source, w, h, performance.now());
+      f.shift = placer.update({ block, faces, home, range, w, h, now: performance.now(), reduced: f.reduced });
+    } else {
+      f.shift = home;
+    }
+  } else {
+    f.shift = { x: 0, y: 0 };
+  }
 
   drawBackground(w, h);
   theme.drawBack(ctx, f);
-  if (theme.depth && chkDepth.checked && source && segmenter.ready) {
+  if (depthActive() && segmenter.ready) {
     segmenter.drawPerson(ctx, source, w, h, performance.now());
   }
   theme.drawFront(ctx, f);
@@ -253,13 +313,18 @@ function setSource(next) {
   setCameraButton(Boolean(next && next.kind === 'camera'));
   btnClearSource.hidden = !(next && next.kind === 'file');
   syncHint();
+  placer.reset();
   maybeLoadSegmenter();
+  maybeLoadFaceTracker();
+  updateAvoidStatus();
 }
 
 // Model pemisah orang dimuat sekali, saat dibutuhkan (ada sumber + tema depth + checkbox).
+// Tema lirik-belakang saat "jangan tutupi wajah" menyala tidak perlu pemisah orang (kecuali pelacak gagal).
 function maybeLoadSegmenter() {
   if (segLoading || segmenter.ready || segmenter.error) return;
   if (!chkDepth.checked || !source || !theme.depth) return;
+  if (avoidOn && theme.avoid && theme.lyricsLayer === 'back' && !faceTracker.error) return;
   segLoading = true;
   setStatus('Memuat model pemisah orang...');
   segmenter.load().then(() => {
@@ -628,7 +693,12 @@ function setTheme(id, moveFocus = false) {
   theme = getTheme(id);
   savePref(KEY_THEME, theme.id);
   markRadio(themeButtons, 'theme', theme.id, moveFocus);
+  placer.reset();
+  renderColorUi();
+  renderPosUi();
   maybeLoadSegmenter();
+  maybeLoadFaceTracker();
+  updateAvoidStatus();
   scheduleSettingsPush();
 }
 
@@ -645,11 +715,145 @@ function setFormat(fmt, moveFocus = false) {
   stageEl.dataset.format = key;
   markRadio(formatButtons, 'format', key, moveFocus);
   savePref(KEY_FORMAT, key);
+  placer.reset();
   scheduleSettingsPush();
 }
 
 bindRadio(themePicker, themeButtons, 'theme', setTheme);
 bindRadio(formatPicker, formatButtons, 'format', setFormat);
+
+// ---------- warna tulisan, posisi lirik, dan hindari wajah ----------
+
+// Warna final tema aktif. Dihitung ulang hanya saat tema atau isian warna berubah.
+function frameColors() {
+  if (!colorsView || colorsView.id !== theme.id || colorsView.src !== colors) {
+    colorsView = { id: theme.id, src: colors, value: resolveColors(theme, colors) };
+  }
+  return colorsView.value;
+}
+
+function hasColorOverride(key) {
+  const mine = colors[theme.id];
+  return Boolean(mine) && Object.prototype.hasOwnProperty.call(mine, key);
+}
+
+function commitColors(next, push = true) {
+  colors = sanitizeColors(next, THEMES);
+  saveJson(KEY_COLORS, colors);
+  renderColorUi();
+  if (push) scheduleSettingsPush();
+}
+
+function setColorSlot(key, hex) {
+  commitColors({ ...colors, [theme.id]: { ...(colors[theme.id] || {}), [key]: hex } });
+}
+
+// Baris warna dibuat ulang hanya saat tema berganti. Saat isian berubah, cuma nilainya yang disinkron
+// supaya kontrol yang sedang dipakai tidak ikut dibangun ulang.
+function renderColorUi() {
+  if (colorRowsFor !== theme.id) {
+    colorRowsFor = theme.id;
+    colorInputs = new Map();
+    colorList.replaceChildren();
+    for (const slot of theme.colors) {
+      const row = document.createElement('div');
+      row.className = 'color-row';
+      const id = `color-${theme.id}-${slot.key}`;
+      const label = document.createElement('label');
+      label.htmlFor = id;
+      label.textContent = slot.label;
+      const input = document.createElement('input');
+      input.type = 'color';
+      input.id = id;
+      input.addEventListener('input', () => setColorSlot(slot.key, input.value));
+      row.append(label, input);
+      colorList.appendChild(row);
+      colorInputs.set(slot.key, input);
+    }
+  }
+  const shown = frameColors();
+  for (const slot of theme.colors) {
+    const el = colorInputs.get(slot.key);
+    if (el && el.value !== shown[slot.key]) el.value = shown[slot.key];
+  }
+  const over = theme.colors.filter((s) => hasColorOverride(s.key));
+  const hard = over.filter((s) => isHardToRead(s, shown[s.key]));
+  colorWarn.hidden = hard.length === 0;
+  colorWarn.textContent = hard.length ? `Warna ${hard.map((s) => s.label).join(', ')} susah dibaca di tema ini.` : '';
+  btnColorReset.disabled = over.length === 0;
+}
+
+btnColorReset.addEventListener('click', () => commitColors({ ...colors, [theme.id]: undefined }));
+
+function commitPositions(next, push = true) {
+  positions = sanitizePositions(next, THEMES);
+  saveJson(KEY_POSITIONS, positions);
+  renderPosUi();
+  if (push) scheduleSettingsPush();
+}
+
+function renderPosUi() {
+  const p = positions[theme.id] || { x: 0, y: 0 };
+  const vx = String(Math.round(p.x * 100));
+  const vy = String(Math.round(p.y * 100));
+  if (posX.value !== vx) posX.value = vx;
+  if (posY.value !== vy) posY.value = vy;
+  btnPosReset.disabled = !positions[theme.id];
+}
+
+function onPosInput() {
+  commitPositions({ ...positions, [theme.id]: { x: Number(posX.value) / 100, y: Number(posY.value) / 100 } });
+}
+posX.addEventListener('input', onPosInput);
+posY.addEventListener('input', onPosInput);
+btnPosReset.addEventListener('click', () => commitPositions({ ...positions, [theme.id]: undefined }));
+
+// Hindari wajah: dipakai frame() kalau pelacak sudah siap dan tema bisa bergerak.
+function avoidActive() {
+  return avoidOn && theme.avoid && faceTracker.ready;
+}
+
+// Orang di depan lirik: tidak dipakai saat lirik di belakang orang dan wajah sedang dilacak.
+function depthActive() {
+  return Boolean(theme.depth && chkDepth.checked && source && !(avoidActive() && theme.lyricsLayer === 'back'));
+}
+
+// Pelacak wajah dimuat sekali, saat dibutuhkan (hindari wajah menyala, ada sumber, tema bisa bergerak).
+function maybeLoadFaceTracker() {
+  if (faceLoading || faceTracker.ready || faceTracker.error) return;
+  if (!avoidOn || !source || !theme.avoid) return;
+  faceLoading = true;
+  faceTracker.load().then(() => {
+    faceLoading = false;
+    if (faceTracker.error) maybeLoadSegmenter();
+    updateAvoidStatus();
+  });
+  updateAvoidStatus();
+}
+
+function updateAvoidStatus() {
+  let msg;
+  if (!avoidOn) msg = AVOID_TEXT.off;
+  else if (!theme.avoid) msg = AVOID_TEXT.wall;
+  else if (!source) msg = AVOID_TEXT.noSource;
+  else if (faceTracker.error) msg = AVOID_TEXT.error;
+  else if (faceTracker.ready) msg = AVOID_TEXT.ready;
+  else msg = AVOID_TEXT.loading;
+  if (avoidStatusEl.textContent !== msg) avoidStatusEl.textContent = msg;
+  chkAvoid.checked = avoidOn;
+}
+
+function setAvoid(on, push = true) {
+  avoidOn = on;
+  savePref(KEY_AVOID, on ? '1' : '0');
+  placer.reset();
+  maybeLoadFaceTracker();
+  maybeLoadSegmenter();
+  updateAvoidStatus();
+  if (push) scheduleSettingsPush();
+}
+
+chkAvoid.addEventListener('change', () => setAvoid(chkAvoid.checked));
 
 // ---------- rekam & share ----------
 
@@ -741,6 +945,9 @@ function scheduleSettingsPush() {
       offset,
       autoDetect: autoOn,
       discord: discordOn,
+      colors,
+      positions,
+      avoid: avoidOn,
       v: 1,
     });
   }, 150);
@@ -763,6 +970,15 @@ function applyRemote(s) {
   }
   if (typeof s.autoDetect === 'boolean' && s.autoDetect !== autoOn) setAuto(s.autoDetect);
   if (typeof s.discord === 'boolean' && s.discord !== discordOn) setDiscord(s.discord);
+  if (s.colors !== undefined) {
+    const next = sanitizeColors(s.colors, THEMES);
+    if (JSON.stringify(next) !== JSON.stringify(colors)) commitColors(next, false);
+  }
+  if (s.positions !== undefined) {
+    const next = sanitizePositions(s.positions, THEMES);
+    if (JSON.stringify(next) !== JSON.stringify(positions)) commitPositions(next, false);
+  }
+  if (typeof s.avoid === 'boolean' && s.avoid !== avoidOn) setAvoid(s.avoid, false);
 }
 
 function applyUrlOverrides() {

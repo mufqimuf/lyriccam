@@ -346,6 +346,10 @@
     color: var(--fg);
   }
   #btnCopyObs { width: 100%; margin-top: 4px; }
+  #colorWarn { color: var(--warn); }
+  .color-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: 13px; }
+  .color-row input[type="color"] { width: 48px; height: 36px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: none; cursor: pointer; }
+  #btnColorReset, #btnPosReset { width: 100%; margin-top: 8px; }
 
   /* --- mode output OBS (?output): hanya canvas, tanpa panel --- */
   html.output, html.output body {
@@ -476,6 +480,25 @@
             <span>Orang di depan lirik</span>
           </label>
           <p class="meta">Butuh kamera atau video. Model dimuat sekali (sekitar 10 MB).</p>
+          <h3 class="obs-title">Warna tulisan</h3>
+          <div id="colorList"></div>
+          <p id="colorWarn" class="meta" role="status" hidden></p>
+          <button id="btnColorReset" type="button" disabled>Kembali ke warna bawaan</button>
+          <h3 class="obs-title">Posisi lirik</h3>
+          <div class="field">
+            <label for="posX">Kiri / kanan</label>
+            <input id="posX" type="range" min="-100" max="100" step="1" value="0" />
+          </div>
+          <div class="field">
+            <label for="posY">Atas / bawah</label>
+            <input id="posY" type="range" min="-100" max="100" step="1" value="0" />
+          </div>
+          <button id="btnPosReset" type="button" disabled>Kembali ke posisi awal</button>
+          <label class="check" for="chkAvoid">
+            <input id="chkAvoid" type="checkbox" />
+            <span>Jangan tutupi wajah (tracking wajah)</span>
+          </label>
+          <p id="avoidStatus" class="meta" role="status"></p>
           <h3 class="obs-title">Output OBS</h3>
           <p id="obsStatus" class="meta">Belum ada output OBS yang aktif.</p>
           <div class="field">
