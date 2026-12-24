@@ -3,10 +3,7 @@
 // Dimuat lazy (dynamic import) hanya saat dibutuhkan. Semua kegagalan dilaporkan lewat `error`.
 
 import { drawSource } from '../camera/camera.js';
-
-const BUNDLE_URL = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs';
-const WASM_URL = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm';
-const MODEL_URL = 'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/latest/blaze_face_short_range.tflite';
+import { loadVision, FACE_MODEL_URL } from './vision.js';
 
 const SMALL_W = 256;
 const DETECT_EVERY_MS = 200; // 5x per detik cukup, gerakan lirik sudah dihaluskan
@@ -51,7 +48,7 @@ export function createFaceTracker() {
 
   async function makeDetector(mod, resolver, delegate) {
     return mod.FaceDetector.createFromOptions(resolver, {
-      baseOptions: { modelAssetPath: MODEL_URL, delegate },
+      baseOptions: { modelAssetPath: FACE_MODEL_URL, delegate },
       runningMode: 'VIDEO',
       minDetectionConfidence: 0.5,
     });
@@ -59,8 +56,7 @@ export function createFaceTracker() {
 
   async function doLoad() {
     try {
-      const mod = await import(BUNDLE_URL);
-      const resolver = await mod.FilesetResolver.forVisionTasks(WASM_URL);
+      const { mod, resolver } = await loadVision();
       // CPU lebih cepat dari GPU untuk model sekecil ini (sekitar 14-25 ms vs 33 ms per deteksi)
       try {
         det = await makeDetector(mod, resolver, 'CPU');

@@ -43,7 +43,7 @@ Rekam hasilnya pakai tombol **Rekam**, stop buat selesai — video-nya bakal oto
 - **"Jangan tutupi wajah" (tracking wajah):** default mati. Kalau dinyalain, lirik minggir sendiri kalau bakal nutupin wajah lu, dan slider **Posisi lirik** dikunci karena posisinya otomatis. Posisi yang lu simpan balik lagi pas fiturnya dimatiin.
   - Cuma nyari di mana wajah berada. Ga tau siapa orangnya.
   - Gambar kamera ga dikirim atau disimpan.
-  - Modelnya didownload dari Google dan jsDelivr pas pertama kali dipakai.
+  - Pelacaknya (MediaPipe dari Google) jalan di browser lu dan filenya udah ikut di LyricCam, jadi ga butuh internet.
   - Selama nyala, lirik ditaruh di depan orang biar tetap kebaca. Tema Lyrics wall ga ikut geser.
 
 ## Deteksi lagu otomatis
@@ -186,7 +186,7 @@ npm test    # parser LRC + karaoke clock + live fetch LRCLIB + modul sources/bri
 
 ## Legal note
 
-Kodenya pakai [Lisensi MIT](LICENSE). Itu cuma buat kodenya, bukan liriknya.
+Kodenya pakai [Lisensi MIT](LICENSE). Itu cuma buat kodenya, bukan liriknya. File MediaPipe di [`vendor/mediapipe`](vendor/mediapipe) punya Google, lisensinya Apache 2.0.
 
 Lirik itu copyrighted. LRCLIB itu database kontribusi user (unofficial). Buat personal/karaoke sendiri sih aman, tapi kalau mau komersial, cari lisensi lirik dulu (Musixmatch atau sejenisnya).
 

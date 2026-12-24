@@ -2,10 +2,7 @@
 // Dimuat lazy (dynamic import) hanya saat dibutuhkan. Semua kegagalan dilaporkan lewat `error`.
 
 import { drawSource } from '../camera/camera.js';
-
-const BUNDLE_URL = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs';
-const WASM_URL = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm';
-const MODEL_URL = 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite';
+import { loadVision, PERSON_MODEL_URL } from './vision.js';
 
 const SMALL_W = 256;
 const BLEND_NEW = 0.6;
@@ -49,7 +46,7 @@ export function createSegmenter() {
 
   async function makeSegmenter(mod, resolver, delegate) {
     return mod.ImageSegmenter.createFromOptions(resolver, {
-      baseOptions: { modelAssetPath: MODEL_URL, delegate },
+      baseOptions: { modelAssetPath: PERSON_MODEL_URL, delegate },
       runningMode: 'VIDEO',
       outputConfidenceMasks: true,
       outputCategoryMask: false,
@@ -58,8 +55,7 @@ export function createSegmenter() {
 
   async function doLoad() {
     try {
-      const mod = await import(BUNDLE_URL);
-      const resolver = await mod.FilesetResolver.forVisionTasks(WASM_URL);
+      const { mod, resolver } = await loadVision();
       try {
         seg = await makeSegmenter(mod, resolver, 'GPU');
       } catch (gpuErr) {

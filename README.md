@@ -43,7 +43,7 @@ Record with **Rekam**, click stop when done — the video auto-downloads (WebM o
 - **"Jangan tutupi wajah" (keep lyrics off the face):** off by default. When it is on, the lyrics move away when they would cover your face, and the **Posisi lirik** sliders are locked because the position is automatic. Your saved position comes back when you turn it off.
   - It only finds where a face is. It does not know who the person is.
   - Camera pictures are not sent or saved.
-  - The face model is downloaded from Google and jsDelivr the first time you use it.
+  - The face tracker (Google MediaPipe) runs in your browser and ships with LyricCam, so it needs no internet.
   - While it is on, the lyrics are drawn in front of the person, so they stay readable. The Lyrics wall theme is not moved.
 
 ## Automatic song detection
@@ -186,7 +186,7 @@ npm test    # LRC parser + karaoke clock + live LRCLIB fetch + sources/bridge/sy
 
 ## Legal note
 
-The code is released under the [MIT License](LICENSE). That covers the code only, not the lyrics.
+The code is released under the [MIT License](LICENSE). That covers the code only, not the lyrics. The MediaPipe files in [`vendor/mediapipe`](vendor/mediapipe) are from Google, under Apache 2.0.
 
 Lyrics are copyrighted. LRCLIB is a user-contributed (unofficial) database. Fine for personal karaoke use, but if you go commercial, get a proper lyrics license first (Musixmatch or similar).
 
