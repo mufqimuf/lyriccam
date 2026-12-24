@@ -2,6 +2,8 @@
 // /api/get -> /api/search -> lyrics.ovh
 // Respect 429 Retry-After, header X-User-Agent wajib.
 
+import { t } from '../i18n.js';
+
 const UA = 'LyricCam/0.1 (personal demo, vanilla JS)';
 const LS_KEY = 'lyriccam:cache:v1';
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 jam
@@ -178,5 +180,5 @@ export async function fetchLyrics({ artist = '', title, album = '', duration = n
     cacheSet(key, out);
     return out;
   }
-  throw lastErr || new Error('Lirik tidak ditemukan di semua sumber');
+  throw lastErr || new Error(t('err.noLyrics'));
 }

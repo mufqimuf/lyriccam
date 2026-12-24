@@ -16,6 +16,8 @@ I built this as a **learning project** — not a product. So don't expect polish
 
 ## What's new (December 2026)
 
+- **English and Indonesian interface:** switch with **ID / EN** at the top right. The first time, LyricCam follows your browser language, then it remembers your choice.
+- **Icons** on the tabs and main buttons, from [Git Aset](https://gitaset.co/icon-set/).
 - **7 switchable lyric themes:** Player card ("now playing" with album cover), Floating 3D, Glass card, Word by word, Neon glow, Subtitle, Lyrics wall. Styled after CapCut/TikTok lyric templates.
 - **Person in front of lyrics:** your body is cut out automatically (MediaPipe selfie segmenter) and drawn in front of the text.
 - **Automatic album art** from the iTunes Search API, used for the player card and as a blurred background when the camera is off.
@@ -30,17 +32,17 @@ I built this as a **learning project** — not a product. So don't expect polish
 
 ## How to use (3 steps, no hassle)
 
-1. Open the demo, click **"Nyalakan kamera"** (needs camera permission — HTTPS required)
-2. Type artist + song title, e.g. `nosstress` + `pegang tanganku`, click **"Cari lirik"**
-3. Click **Putar** — lyrics light up karaoke-style over your camera. Want it fancier? Switch themes under **Tema** (7 options; in a tall half-width window the tab is called **Tampilan**)
+1. Open the demo, click **Turn on camera** (needs camera permission — HTTPS required)
+2. Type artist + song title, e.g. `nosstress` + `pegang tanganku`, click **Find lyrics**
+3. Click **Play** — lyrics light up karaoke-style over your camera. Want it fancier? Switch themes under **Theme** (7 options; in a tall half-width window the tab is called **Look**)
 
-Record with **Rekam**, click stop when done — the video auto-downloads (WebM on Chrome/Firefox, MP4 on Safari). Use **Bagikan** (it appears after a recording) to share straight to WhatsApp/IG/mobile share sheet.
+Record with **Record**, click stop when done — the video auto-downloads (WebM on Chrome/Firefox, MP4 on Safari). Use **Share** (it appears after a recording) to share straight to WhatsApp/IG/mobile share sheet.
 
 ## Text colours, position, and keeping lyrics off your face
 
-- **Colours per theme:** under **Tulisan → Warna**, pick a colour for each text of the active theme. Every theme remembers its own colours. **Kembalikan** resets the current theme. A warning shows when a colour is hard to read on that theme's background.
-- **Move the lyrics:** under **Posisi lirik**, drag *Kiri / kanan* (left / right) and *Atas / bawah* (up / down). Every theme remembers its own position. **Kembalikan** resets it.
-- **"Jangan tutupi wajah" (keep lyrics off the face):** off by default. When it is on, the lyrics move away when they would cover your face, and the **Posisi lirik** sliders are locked because the position is automatic. Your saved position comes back when you turn it off.
+- **Colours per theme:** under **Text → Colours**, pick a colour for each text of the active theme. Every theme remembers its own colours. **Reset** restores the current theme. A warning shows when a colour is hard to read on that theme's background.
+- **Move the lyrics:** under **Lyric position**, drag *Left / right* and *Up / down*. Every theme remembers its own position. **Reset** restores it.
+- **Keep off my face:** off by default. When it is on, the lyrics move away when they would cover your face, and the **Lyric position** sliders are locked because the position is automatic. Your saved position comes back when you turn it off.
   - It only finds where a face is. It does not know who the person is.
   - Camera pictures are not sent or saved.
   - The face tracker (Google MediaPipe) runs in your browser and ships with LyricCam, so it needs no internet.
@@ -53,15 +55,15 @@ LyricCam can read what's playing in Spotify desktop or YouTube (Chrome/Edge), an
 1. On your PC, double-click `bridge/start-bridge.cmd` (Windows only, needs Windows PowerShell 5.1). Leave the window open.
 2. Open LyricCam at `http://localhost:8770`. The helper only allows that origin and the live demo to read its data.
 3. Play a song in Spotify or YouTube. The title and artist come from the Windows media session, and lyrics load automatically.
-4. If lyrics are late or early, use the **-0.5 s** / **+0.5 s** buttons under **Lagu**.
+4. If lyrics are late or early, use the **-0.5 s** / **+0.5 s** buttons under **Song**.
 
-Turn off "Deteksi otomatis" to search lyrics manually instead (under **Cari lirik manual**, or the **Cari** tab in a small window).
+Turn off **Auto detect** to search lyrics manually instead (under **Search manually**, or the **Search** tab in a small window).
 
 ## Songs from Discord (beta, optional)
 
 LyricCam can also read song titles from a music bot's messages in Discord. This option is off by default.
 
-1. Turn on "Deteksi otomatis" first, then tick **Baca lagu dari Discord (beta, bot musik)** under **Lagu**.
+1. Turn on **Auto detect** first, then tick **Read songs from Discord (beta, music bot)** under **Song**.
 2. Make sure the text channel where the music bot writes song titles is open in the Discord window. The window may be behind other apps, but do not minimize it.
 3. Songs from Spotify, YouTube, or another player still win while they are playing. A Discord song is used only when nothing else is playing.
 4. Only messages tagged APP/BOT are read. No audio is recorded, and voice channels are never touched. Only the title and artist leave your PC, sent to the lyric service and to iTunes (for the cover).
@@ -110,7 +112,7 @@ Progress is tracked in [milestones](https://github.com/mufqimuf/lyriccam/milesto
 - Camera: `getUserMedia`, composited onto a `<canvas>` (bottom layer), lyrics motion graphics on top
 - Lyrics: [LRCLIB](https://lrclib.net) — free, no API key, time-synced LRC format (falls back to lyrics.ovh)
 - Motion graphics: 7 canvas 2D themes (`src/render/themes/`), each with a back and a front layer, the person is drawn in between
-- Person segmentation: MediaPipe tasks-vision (lazy-loaded from a CDN, only when "Orang di depan lirik" is on)
+- Person segmentation: MediaPipe tasks-vision (shipped in `vendor/mediapipe`, loaded only when **Person in front of lyrics** is on)
 - Album art: iTunes Search API
 - Song detection: PowerShell helper (`bridge/`) reading the Windows media session (SMTC), served on `localhost:8771`
 - Recording: `canvas.captureStream()` + `MediaRecorder` → WebM/MP4
@@ -123,6 +125,7 @@ Progress is tracked in [milestones](https://github.com/mufqimuf/lyriccam/milesto
 lyriccam/
 ├── index.html              # main UI
 ├── src/
+│   ├── i18n.js             # interface text in English and Indonesian
 │   ├── main.js             # wiring: camera → canvas → karaoke → record/share
 │   ├── camera/camera.js    # getUserMedia + video-to-canvas rendering
 │   ├── lyrics/
@@ -143,6 +146,8 @@ lyriccam/
 │   │   ├── cleanTrack.js   # cleans YouTube titles (Official Video, VEVO, feat.)
 │   │   └── ...             # youtube/spotify/manual (older experiments)
 │   └── sync/remote.js      # syncs Chrome settings to the OBS output
+├── assets/icons/           # interface icons from Git Aset (not under the MIT License)
+├── vendor/mediapipe/       # face tracking and person cutout, runs locally
 ├── bin/lyricam.ps1         # the `lyricam` command (start/stop/restart/status)
 ├── bridge/
 │   ├── start-bridge.cmd    # starts the song detection helper (Windows)
@@ -186,7 +191,7 @@ npm test    # LRC parser + karaoke clock + live LRCLIB fetch + sources/bridge/sy
 
 ## Legal note
 
-The code is released under the [MIT License](LICENSE). That covers the code only, not the lyrics. The MediaPipe files in [`vendor/mediapipe`](vendor/mediapipe) are from Google, under Apache 2.0.
+The code is released under the [MIT License](LICENSE). That covers the code only, not the lyrics. The MediaPipe files in [`vendor/mediapipe`](vendor/mediapipe) are from Google, under Apache 2.0. The icons in [`assets/icons`](assets/icons) come from [Git Aset](https://gitaset.co/licenses/) and are not covered by the MIT License. To reuse them in your own project, get your own Git Aset license.
 
 Lyrics are copyrighted. LRCLIB is a user-contributed (unofficial) database. Fine for personal karaoke use, but if you go commercial, get a proper lyrics license first (Musixmatch or similar).
 

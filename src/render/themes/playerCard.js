@@ -1,13 +1,14 @@
 // "Kartu player": kartu now-playing gelap bergaya ponsel, lirik besar di atas cover.
+import { t } from '../../i18n.js';
 import { roundRect, wrapText, fitFont, drawArt, drawControls, drawStar, fmtTime, ellipsize, FONT_SANS } from '../draw.js';
 import { hexOf, paint, rgba } from '../colors.js';
 import { shiftOf } from '../placement.js';
 
 const COLORS = [
-  { key: 'lyric', label: 'Lirik', def: '#ffffff', on: '#1b1c20' },
-  { key: 'title', label: 'Judul lagu', def: '#ffffff', on: '#1b1c20' },
-  { key: 'artist', label: 'Artis', def: '#ffffff', alpha: 0.6, on: '#1b1c20' },
-  { key: 'time', label: 'Waktu', def: '#ffffff', alpha: 0.6, on: '#1b1c20' },
+  { key: 'lyric', label: 'color.lyric', def: '#ffffff', on: '#1b1c20' },
+  { key: 'title', label: 'color.songTitle', def: '#ffffff', on: '#1b1c20' },
+  { key: 'artist', label: 'field.artist', def: '#ffffff', alpha: 0.6, on: '#1b1c20' },
+  { key: 'time', label: 'color.time', def: '#ffffff', alpha: 0.6, on: '#1b1c20' },
 ];
 
 function cardRect(f) {
@@ -30,7 +31,7 @@ function clamp01(v) {
 
 export default {
   id: 'player-card',
-  label: 'Kartu player',
+  label: 'theme.player-card',
   depth: true,
   colors: COLORS,
   avoid: true,
@@ -110,7 +111,7 @@ export default {
     const y0 = coverY + side + 3.5 * u;
     ctx.font = `800 ${4 * u}px ${FONT_SANS}`;
     ctx.fillStyle = paint(f, COLORS, 'title');
-    ctx.fillText(ellipsize(ctx, tr.title || 'Belum ada lagu', innerW), coverX, y0);
+    ctx.fillText(ellipsize(ctx, tr.title || t('track.none'), innerW), coverX, y0);
     ctx.font = `400 ${3.2 * u}px ${FONT_SANS}`;
     ctx.fillStyle = paint(f, COLORS, 'artist');
     ctx.fillText(ellipsize(ctx, tr.artist || '', innerW), coverX, y0 + 5 * u);

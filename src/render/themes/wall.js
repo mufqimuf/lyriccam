@@ -5,9 +5,9 @@ import { hexOf } from '../colors.js';
 import { shiftOf } from '../placement.js';
 
 const COLORS = [
-  { key: 'lyric', label: 'Baris aktif', def: '#ffffff', on: '#101216' },
-  { key: 'glow', label: 'Cahaya', def: '#6cf2c0', on: '#101216' },
-  { key: 'others', label: 'Baris lain', def: '#ffffff', alpha: 0.5, on: '#101216' },
+  { key: 'lyric', label: 'color.activeLine', def: '#ffffff', on: '#101216' },
+  { key: 'glow', label: 'color.glow', def: '#6cf2c0', on: '#101216' },
+  { key: 'others', label: 'color.otherLines', def: '#ffffff', alpha: 0.5, on: '#101216' },
 ];
 
 const state = {
@@ -42,7 +42,7 @@ function prep(ctx, f) {
 
 export default {
   id: 'lyrics-wall',
-  label: 'Lyrics wall',
+  label: 'theme.lyrics-wall',
   depth: true,
   colors: COLORS,
   avoid: false,

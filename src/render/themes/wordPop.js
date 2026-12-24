@@ -3,7 +3,7 @@ import { FONT_SANS, ease } from '../draw.js';
 import { paint } from '../colors.js';
 import { shiftOf } from '../placement.js';
 
-const COLORS = [{ key: 'lyric', label: 'Lirik', def: '#ffffff', on: '#2b2b2b' }];
+const COLORS = [{ key: 'lyric', label: 'color.lyric', def: '#ffffff', on: '#2b2b2b' }];
 
 function clamp01(v) {
   return Math.max(0, Math.min(1, Number(v) || 0));
@@ -46,7 +46,7 @@ function layoutWords(ctx, words, maxW) {
 
 export default {
   id: 'word-pop',
-  label: 'Kata per kata',
+  label: 'theme.word-pop',
   depth: false,
   colors: COLORS,
   avoid: true,

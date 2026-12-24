@@ -22,13 +22,13 @@ function groupRows(list) {
 }
 
 const COLORS = [
-  { key: 'lyric', label: 'Lirik', def: '#fff4cf', on: '#2b2b2b' },
-  { key: 'glow', label: 'Cahaya', def: '#ff9d2e', on: '#2b2b2b' },
+  { key: 'lyric', label: 'color.lyric', def: '#fff4cf', on: '#2b2b2b' },
+  { key: 'glow', label: 'color.glow', def: '#ff9d2e', on: '#2b2b2b' },
 ];
 
 export default {
   id: 'neon',
-  label: 'Neon glow',
+  label: 'theme.neon',
   depth: false,
   colors: COLORS,
   avoid: true,

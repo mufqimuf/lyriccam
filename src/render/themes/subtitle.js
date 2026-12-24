@@ -5,8 +5,8 @@ import { hexOf } from '../colors.js';
 import { shiftOf } from '../placement.js';
 
 const COLORS = [
-  { key: 'lyric', label: 'Lirik', def: '#ffffff', on: '#000000' },
-  { key: 'sung', label: 'Sudah dinyanyikan', def: '#6cf2c0', on: '#000000' },
+  { key: 'lyric', label: 'color.lyric', def: '#ffffff', on: '#000000' },
+  { key: 'sung', label: 'color.sung', def: '#6cf2c0', on: '#000000' },
 ];
 
 function cfgOf(f) {
@@ -20,7 +20,7 @@ function cfgOf(f) {
 
 export default {
   id: 'subtitle',
-  label: 'Subtitle',
+  label: 'theme.subtitle',
   depth: false,
   colors: COLORS,
   avoid: true,
