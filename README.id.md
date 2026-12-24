@@ -167,6 +167,8 @@ lyricam restart   # pakai ini habis git pull
 lyricam status    # cek yang lagi jalan
 ```
 
+`stop` dan `restart` cuma nyentuh LyricCam. Kalau port 8770 dipakai situs lain, situs itu dibiarin jalan dan lu dapet peringatan.
+
 **Manual / OS lain:**
 
 ```bash
