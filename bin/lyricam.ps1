@@ -31,7 +31,8 @@ function Get-WebProcess {
 }
 function Get-HelperProcess {
   Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" |
-    Where-Object { $_.CommandLine -match '-File\s+"?[^"]*lyricam-bridge\.ps1' -and $_.CommandLine -notmatch '-Port\s' }
+    Where-Object { $_.CommandLine -match '^("[^"]+"|\S+)(\s+-(NoProfile|ExecutionPolicy\s+\w+|WindowStyle\s+\w+))*\s+-File\s+("[^"]*lyricam-bridge\.ps1"|[^\s"]*lyricam-bridge\.ps1)(\s|$)' -and
+                   $_.CommandLine -notmatch '-Port\s' }
 }
 
 function Test-IsLyricCam {
@@ -56,10 +57,17 @@ function Start-LyricCam {
 }
 
 function Stop-LyricCam {
-  @(Get-WebProcess) + @(Get-HelperProcess) | Where-Object { $_ } |
+  # Port 8770 bisa saja dipakai situs Python lain. Cek isinya dulu, jangan asal dimatikan.
+  $web = @()
+  $otherSite = $false
+  if (Test-Port $WebPort) {
+    if (Test-IsLyricCam) { $web = @(Get-WebProcess) } else { $otherSite = $true }
+  }
+  $web + @(Get-HelperProcess) | Where-Object { $_ } |
     ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
-  [void](Wait-Port $WebPort $false)
-  [void](Wait-Port $HelperPort $false)
+  if ($otherSite) { Write-Warning "Port $WebPort dipakai program lain, jadi tidak dimatikan." }
+  elseif (-not (Wait-Port $WebPort $false)) { Write-Warning 'Web LyricCam belum bisa dimatikan.' }
+  if (-not (Wait-Port $HelperPort $false)) { Write-Warning 'Helper belum bisa dimatikan.' }
 }
 
 function Show-Status {
