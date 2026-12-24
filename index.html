@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>LyricCam: kamera + lirik karaoke</title>
+<title data-i18n="doc.title">LyricCam: kamera + lirik karaoke</title>
 <meta name="color-scheme" content="dark" />
 <meta name="theme-color" content="#0b0d11" />
 <script>
@@ -151,7 +151,13 @@
     border-bottom: 1px solid var(--line);
   }
   .tabs button {
-    height: 44px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    height: 48px;
+    font-size: 12px;
     padding: 0;
     border: 0;
     border-radius: 0;
@@ -172,6 +178,7 @@
   .col { display: contents; }
   .sec:not(.is-on) { display: none; }
   .sec > h2 { display: none; font-size: 15px; font-weight: 600; margin-bottom: 10px; }
+  .sec > h2 .ico { margin-right: 6px; vertical-align: -3px; }
   .group + .group { margin-top: 14px; }
   .group-head {
     display: flex;
@@ -205,6 +212,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    gap: 6px;
     height: var(--ctl);
     padding: 0 14px;
     border: 1px solid transparent;
@@ -240,6 +248,8 @@
   }
   .check input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
   .check:has(input:disabled) { opacity: 0.5; cursor: not-allowed; }
+  .slide-row:has(input:disabled) { opacity: 0.5; }
+  .slide-row input:disabled { cursor: not-allowed; }
   .check + .meta { padding-left: 28px; }
 
   code { font-size: 12px; padding: 1px 5px; border-radius: 4px; background: var(--surface-2); color: var(--fg); }
@@ -279,6 +289,27 @@
   .seg button { height: 32px; padding: 0 4px; border-radius: 6px; background: none; color: var(--muted); font-size: 13px; }
   .seg button:hover { color: var(--fg); background: var(--hover); }
   .seg button[aria-checked="true"] { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  /* Pemilih bahasa: kecil, mirip .seg. */
+  .lang { display: inline-flex; flex: none; gap: 2px; padding: 2px; border-radius: var(--radius); background: var(--surface-2); }
+  .lang button { height: 28px; padding: 0 10px; border-radius: 6px; background: none; color: var(--muted); font-size: 13px; }
+  .lang button:hover { color: var(--fg); background: var(--hover); }
+  .lang button[aria-checked="true"] { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+
+  /* Ikon: SVG dari assets/icons, diwarnai currentColor lewat mask. */
+  .ico { display: inline-block; flex: none; width: 18px; height: 18px; background: currentColor;
+    -webkit-mask: var(--ico) center / 24px no-repeat; mask: var(--ico) center / 24px no-repeat; }
+  [data-ico="song"] { --ico: url("assets/icons/song.svg"); }
+  [data-ico="lyrics"] { --ico: url("assets/icons/lyrics.svg"); }
+  [data-ico="theme"] { --ico: url("assets/icons/theme.svg"); }
+  [data-ico="text"] { --ico: url("assets/icons/text.svg"); }
+  [data-ico="obs"] { --ico: url("assets/icons/obs.svg"); }
+  [data-ico="play"] { --ico: url("assets/icons/play.svg"); }
+  [data-ico="pause"] { --ico: url("assets/icons/pause.svg"); }
+  [data-ico="camera"] { --ico: url("assets/icons/camera.svg"); }
+  [data-ico="file"] { --ico: url("assets/icons/file.svg"); }
+  [data-ico="close"] { --ico: url("assets/icons/close.svg"); }
+  [data-ico="share"] { --ico: url("assets/icons/share.svg"); }
+  [data-ico="copy"] { --ico: url("assets/icons/copy.svg"); }
 
   /* tulisan */
   #colorList { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 14px; }
@@ -312,7 +343,7 @@
     gap: 8px 14px;
     padding: 10px 16px;
   }
-  #btnPlay { width: 76px; font-weight: 600; }
+  #btnPlay { width: 108px; font-weight: 600; }
   .track { min-width: 0; }
   .track-time { display: flex; align-items: center; gap: 12px; }
   .clock { font-variant-numeric: tabular-nums; font-size: 13px; color: var(--muted); white-space: nowrap; }
@@ -347,6 +378,7 @@
   /* Layar tinggi tapi tidak lebar (setengah layar): cukup dua tab, isinya digabung. */
   @media (max-width: 1399px) and (min-height: 880px) {
     .tabs { grid-template-columns: 1fr 1fr; }
+    .tabs button { flex-direction: row; gap: 6px; height: 44px; font-size: 14px; }
     .tabs [data-tab="Cari"], .tabs [data-tab="Tulisan"], .tabs [data-tab="Obs"] { display: none; }
     .col:has(.is-on) .sec { display: block; }
     .sec + .sec { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
@@ -360,14 +392,17 @@
     header { padding: 6px 12px; }
     .bar { grid-template-columns: auto minmax(0, 1fr); padding: 8px 12px; }
     .actions { grid-column: 1 / -1; }
+    #themePicker button { font-size: 11.5px; }
     .actions > :not(.visually-hidden) { flex: 1; }
   }
 
   /* HP: preview di atas, pengaturan di bawahnya. */
   @media (max-width: 639px) {
+    .actions { flex-wrap: wrap; }
     main { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(120px, 1fr) minmax(0, 372px); }
     .actions > :not(.visually-hidden) { padding: 0 6px; }
     .panes { padding: 12px; }
+    .actions .ico { display: none; }
   }
 
   /* Layar pendek (laptop kecil): rapatkan jarak supaya tetap muat. */
@@ -424,13 +459,17 @@
     <header>
       <h1>LyricCam</h1>
       <p id="status" class="status" role="status" aria-live="polite"></p>
+      <div class="lang" id="langPicker" role="radiogroup" data-i18n-aria="lang.label" aria-label="Language">
+        <button type="button" role="radio" aria-checked="true" data-lang="id">ID</button>
+        <button type="button" role="radio" aria-checked="false" data-lang="en">EN</button>
+      </div>
     </header>
 
     <main>
       <div class="stage-area">
         <div class="stage" id="stage" data-format="9:16">
-          <canvas id="camCanvas" width="720" height="1280" aria-label="Pratinjau kamera dengan lirik"></canvas>
-          <div class="hint" id="hint">Putar lagu di Spotify atau YouTube, atau cari lirik manual.</div>
+          <canvas id="camCanvas" width="720" height="1280" data-i18n-aria="aria.preview"></canvas>
+          <div class="hint" id="hint" data-i18n="hint"></div>
           <div class="rec" id="recBadge" hidden>
             <span class="rec-dot" aria-hidden="true"></span>
             <span>REC <span id="recTime">0:00</span></span>
@@ -438,80 +477,80 @@
         </div>
       </div>
 
-      <aside class="panel" aria-label="Pengaturan">
-        <div class="tabs" id="tabs" role="tablist" aria-label="Pengaturan">
-          <button type="button" role="tab" id="tabLagu" aria-controls="paneLagu" data-tab="Lagu">Lagu</button>
-          <button type="button" role="tab" id="tabCari" aria-controls="paneCari" data-tab="Cari">Cari</button>
-          <button type="button" role="tab" id="tabTema" aria-controls="paneTema" data-tab="Tema">Tema</button>
-          <button type="button" role="tab" id="tabTulisan" aria-controls="paneTulisan" data-tab="Tulisan">Tulisan</button>
-          <button type="button" role="tab" id="tabObs" aria-controls="paneObs" data-tab="Obs">OBS</button>
+      <aside class="panel" data-i18n-aria="aria.settings">
+        <div class="tabs" id="tabs" role="tablist" data-i18n-aria="aria.settings">
+          <button type="button" role="tab" id="tabLagu" aria-controls="paneLagu" data-tab="Lagu"><span class="ico" data-ico="song" aria-hidden="true"></span><span class="lbl" data-i18n="tab.song"></span></button>
+          <button type="button" role="tab" id="tabCari" aria-controls="paneCari" data-tab="Cari"><span class="ico" data-ico="lyrics" aria-hidden="true"></span><span class="lbl" data-i18n="tab.search"></span></button>
+          <button type="button" role="tab" id="tabTema" aria-controls="paneTema" data-tab="Tema"><span class="ico" data-ico="theme" aria-hidden="true"></span><span class="lbl" data-i18n="tab.theme"></span></button>
+          <button type="button" role="tab" id="tabTulisan" aria-controls="paneTulisan" data-tab="Tulisan"><span class="ico" data-ico="text" aria-hidden="true"></span><span class="lbl" data-i18n="tab.text"></span></button>
+          <button type="button" role="tab" id="tabObs" aria-controls="paneObs" data-tab="Obs"><span class="ico" data-ico="obs" aria-hidden="true"></span><span class="lbl" data-i18n="tab.obs"></span></button>
         </div>
 
         <div class="panes">
           <div class="col">
             <section class="sec" id="paneLagu" role="tabpanel" aria-labelledby="tabLagu">
-              <h2>Lagu</h2>
+              <h2><span class="ico" data-ico="song" aria-hidden="true"></span><span data-i18n="tab.song"></span></h2>
               <div class="group">
                 <label class="check" for="chkAuto">
                   <input id="chkAuto" type="checkbox" checked />
-                  <span>Deteksi otomatis</span>
+                  <span data-i18n="auto.label"></span>
                 </label>
-                <p id="autoStatus" class="auto-status" role="status">Mencari helper...</p>
-                <div id="bridgeHelp" class="meta">Jalankan helper di PC ini: dobel-klik <code>bridge/start-bridge.cmd</code> di folder LyricCam, lalu putar lagu di Spotify atau YouTube.</div>
+                <p id="autoStatus" class="auto-status" role="status"></p>
+                <div id="bridgeHelp" class="meta"><span data-i18n="bridge.before"></span><code>bridge/start-bridge.cmd</code><span data-i18n="bridge.after"></span></div>
               </div>
               <div class="group">
                 <label class="check" for="chkDiscord">
                   <input id="chkDiscord" type="checkbox" />
-                  <span>Baca lagu dari Discord (beta, bot musik)</span>
+                  <span data-i18n="discord.label"></span>
                 </label>
                 <p id="discordStatus" class="meta" role="status"></p>
               </div>
               <div class="group">
-                <div class="group-head"><h3 id="syncLabel">Sinkron lirik</h3></div>
+                <div class="group-head"><h3 id="syncLabel" data-i18n="sync.title"></h3></div>
                 <div class="sync-row" role="group" aria-labelledby="syncLabel">
-                  <button id="btnOffsetMinus" type="button">-0.5 dtk</button>
-                  <span id="offsetLabel" class="offset">+0.0 dtk</span>
-                  <button id="btnOffsetPlus" type="button">+0.5 dtk</button>
+                  <button id="btnOffsetMinus" type="button" data-i18n="offset.minus"></button>
+                  <span id="offsetLabel" class="offset"></span>
+                  <button id="btnOffsetPlus" type="button" data-i18n="offset.plus"></button>
                 </div>
-                <p class="meta">Tambah kalau lirik telat, kurangi kalau lirik kecepatan.</p>
+                <p class="meta" data-i18n="sync.help"></p>
               </div>
             </section>
 
             <section class="sec" id="paneCari" role="tabpanel" aria-labelledby="tabCari">
-              <h2>Cari lirik manual</h2>
+              <h2><span class="ico" data-ico="lyrics" aria-hidden="true"></span><span data-i18n="search.title"></span></h2>
               <form id="searchForm" novalidate>
                 <div class="field">
-                  <label for="inArtist">Artis</label>
-                  <input id="inArtist" type="text" placeholder="mis. Coldplay" autocomplete="off" />
+                  <label for="inArtist" data-i18n="field.artist"></label>
+                  <input id="inArtist" type="text" data-i18n-ph="ph.artist" autocomplete="off" />
                 </div>
                 <div class="field">
-                  <label for="inTitle">Judul</label>
-                  <input id="inTitle" type="text" placeholder="mis. Fix You" autocomplete="off" />
+                  <label for="inTitle" data-i18n="field.title"></label>
+                  <input id="inTitle" type="text" data-i18n-ph="ph.title" autocomplete="off" />
                 </div>
                 <div class="field">
-                  <label for="inDuration">Durasi, detik (opsional)</label>
-                  <input id="inDuration" type="number" min="0" step="1" inputmode="numeric" placeholder="mis. 295" />
+                  <label for="inDuration" data-i18n="field.duration"></label>
+                  <input id="inDuration" type="number" min="0" step="1" inputmode="numeric" data-i18n-ph="ph.duration" />
                 </div>
-                <button id="btnSearch" class="btn-primary" type="submit">Cari lirik</button>
+                <button id="btnSearch" class="btn-primary" type="submit"><span class="lbl"></span></button>
               </form>
             </section>
 
             <section class="sec" id="paneObs" role="tabpanel" aria-labelledby="tabObs">
-              <h2>Output OBS</h2>
-              <p id="obsStatus">Belum ada output OBS yang aktif.</p>
+              <h2><span class="ico" data-ico="obs" aria-hidden="true"></span><span data-i18n="obs.title"></span></h2>
+              <p id="obsStatus"></p>
               <div class="copy-row">
-                <input id="obsUrl" type="text" readonly aria-label="URL output OBS" />
-                <button id="btnCopyObs" type="button">Salin URL</button>
+                <input id="obsUrl" type="text" readonly data-i18n-aria="aria.obsUrl" />
+                <button id="btnCopyObs" type="button"><span class="ico" data-ico="copy" aria-hidden="true"></span><span class="lbl" data-i18n="btn.copyUrl"></span></button>
               </div>
-              <p class="meta">Tempel URL ini di Browser Source OBS.</p>
+              <p class="meta" data-i18n="obs.help"></p>
             </section>
           </div>
 
           <div class="col">
             <section class="sec" id="paneTema" role="tabpanel" aria-labelledby="tabTema">
-              <h2>Tema</h2>
-              <div class="group" id="themePicker" role="radiogroup" aria-label="Tema tampilan"></div>
-              <div class="group seg" id="formatPicker" role="radiogroup" aria-label="Format video">
+              <h2><span class="ico" data-ico="theme" aria-hidden="true"></span><span data-i18n="tab.theme"></span></h2>
+              <div class="group" id="themePicker" role="radiogroup" data-i18n-aria="aria.themes"></div>
+              <div class="group seg" id="formatPicker" role="radiogroup" data-i18n-aria="aria.format">
                 <button type="button" role="radio" aria-checked="true" data-format="9:16">9:16 TikTok</button>
                 <button type="button" role="radio" aria-checked="false" data-format="16:9">16:9 Discord</button>
                 <button type="button" role="radio" aria-checked="false" data-format="4:3">4:3</button>
@@ -519,40 +558,40 @@
               <div class="group">
                 <label class="check" for="chkDepth">
                   <input id="chkDepth" type="checkbox" checked />
-                  <span>Orang di depan lirik</span>
+                  <span data-i18n="depth.label"></span>
                 </label>
-                <p class="meta">Butuh kamera atau video. Unduh sekali, sekitar 10 MB.</p>
+                <p class="meta" data-i18n="depth.help"></p>
               </div>
             </section>
 
             <section class="sec" id="paneTulisan" role="tabpanel" aria-labelledby="tabTulisan">
-              <h2>Tulisan</h2>
+              <h2><span class="ico" data-ico="text" aria-hidden="true"></span><span data-i18n="tab.text"></span></h2>
               <div class="group">
                 <div class="group-head">
-                  <h3>Warna</h3>
-                  <button id="btnColorReset" class="btn-text" type="button" aria-label="Kembalikan warna bawaan" disabled>Kembalikan</button>
+                  <h3 data-i18n="colors.heading"></h3>
+                  <button id="btnColorReset" class="btn-text" type="button" data-i18n-aria="aria.resetColors" data-i18n="btn.reset" disabled></button>
                 </div>
                 <div id="colorList"></div>
                 <p id="colorWarn" class="meta" role="status" hidden></p>
               </div>
               <div class="group">
                 <div class="group-head">
-                  <h3>Posisi lirik</h3>
-                  <button id="btnPosReset" class="btn-text" type="button" aria-label="Kembalikan posisi awal" disabled>Kembalikan</button>
+                  <h3 data-i18n="pos.title"></h3>
+                  <button id="btnPosReset" class="btn-text" type="button" data-i18n-aria="aria.resetPos" data-i18n="btn.reset" disabled></button>
                 </div>
                 <div class="slide-row">
-                  <label for="posX">Kiri / kanan</label>
+                  <label for="posX" data-i18n="pos.x"></label>
                   <input id="posX" type="range" min="-100" max="100" step="1" value="0" />
                 </div>
                 <div class="slide-row">
-                  <label for="posY">Atas / bawah</label>
+                  <label for="posY" data-i18n="pos.y"></label>
                   <input id="posY" type="range" min="-100" max="100" step="1" value="0" />
                 </div>
               </div>
               <div class="group">
                 <label class="check" for="chkAvoid">
                   <input id="chkAvoid" type="checkbox" />
-                  <span>Jangan tutupi wajah</span>
+                  <span data-i18n="avoid.label"></span>
                 </label>
                 <p id="avoidStatus" class="meta" role="status"></p>
               </div>
@@ -562,22 +601,22 @@
       </aside>
     </main>
 
-    <div class="bar" role="group" aria-label="Putar dan rekam">
-      <button id="btnPlay" type="button" aria-pressed="false" disabled>Putar</button>
+    <div class="bar" role="group" data-i18n-aria="aria.controls">
+      <button id="btnPlay" type="button" aria-pressed="false" disabled><span class="ico" data-ico="play" aria-hidden="true"></span><span class="lbl"></span></button>
       <div class="track">
         <div class="track-time">
-          <input id="seek" type="range" min="0" max="0" step="0.1" value="0" disabled aria-label="Posisi lagu" />
+          <input id="seek" type="range" min="0" max="0" step="0.1" value="0" disabled data-i18n-aria="aria.seek" />
           <span id="clock" class="clock">0:00 / 0:00</span>
         </div>
         <p id="trackMeta" class="meta"></p>
       </div>
       <div class="actions">
-        <button id="btnCamera" type="button" aria-pressed="false">Nyalakan kamera</button>
+        <button id="btnCamera" type="button" aria-pressed="false"><span class="ico" data-ico="camera" aria-hidden="true"></span><span class="lbl"></span></button>
         <input id="fileSource" class="visually-hidden" type="file" accept="video/*,image/*" />
-        <label class="btn" for="fileSource">Pakai file</label>
-        <button id="btnClearSource" type="button" hidden>Lepas file</button>
-        <button id="btnRecord" type="button" aria-pressed="false">Rekam</button>
-        <button id="btnShare" type="button" hidden>Bagikan</button>
+        <label class="btn" for="fileSource"><span class="ico" data-ico="file" aria-hidden="true"></span><span class="lbl" data-i18n="btn.useFile"></span></label>
+        <button id="btnClearSource" type="button" hidden><span class="ico" data-ico="close" aria-hidden="true"></span><span class="lbl" data-i18n="btn.removeFile"></span></button>
+        <button id="btnRecord" type="button" aria-pressed="false"><span class="rec-dot" aria-hidden="true"></span><span class="lbl"></span></button>
+        <button id="btnShare" type="button" hidden><span class="ico" data-ico="share" aria-hidden="true"></span><span class="lbl" data-i18n="btn.share"></span></button>
       </div>
     </div>
   </div>

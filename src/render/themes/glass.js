@@ -1,16 +1,17 @@
 // "Kartu kaca": kartu lirik transparan bergaya Apple Music + pill dan polaroid kecil.
+import { t } from '../../i18n.js';
 import { roundRect, wrapText, drawArt, drawControls, ellipsize, FONT_SANS } from '../draw.js';
 import { paint } from '../colors.js';
 import { shiftOf } from '../placement.js';
 
 const COLORS = [
-  { key: 'lyric', label: 'Baris aktif', def: '#ffffff', on: '#2a2f3a' },
-  { key: 'others', label: 'Baris lain', def: '#ffffff', alpha: 0.38, on: '#2a2f3a' },
-  { key: 'title', label: 'Judul lagu', def: '#ffffff', on: '#2a2f3a' },
-  { key: 'artist', label: 'Artis', def: '#ffffff', alpha: 0.6, on: '#2a2f3a' },
-  { key: 'pillTitle', label: 'Judul di label atas', def: '#111318', on: '#f4f4f4' },
-  { key: 'pillArtist', label: 'Artis di label atas', def: '#111318', alpha: 0.7, on: '#f4f4f4' },
-  { key: 'caption', label: 'Tulisan polaroid', def: '#1b1d22', on: '#f4f4f4' },
+  { key: 'lyric', label: 'color.activeLine', def: '#ffffff', on: '#2a2f3a' },
+  { key: 'others', label: 'color.otherLines', def: '#ffffff', alpha: 0.38, on: '#2a2f3a' },
+  { key: 'title', label: 'color.songTitle', def: '#ffffff', on: '#2a2f3a' },
+  { key: 'artist', label: 'field.artist', def: '#ffffff', alpha: 0.6, on: '#2a2f3a' },
+  { key: 'pillTitle', label: 'color.pillTitle', def: '#111318', on: '#f4f4f4' },
+  { key: 'pillArtist', label: 'color.pillArtist', def: '#111318', alpha: 0.7, on: '#f4f4f4' },
+  { key: 'caption', label: 'color.caption', def: '#1b1d22', on: '#f4f4f4' },
 ];
 
 // Scroll daftar lirik (dipertahankan antar frame, di-ease ke target).
@@ -44,7 +45,7 @@ function parseRgb(c) {
 
 export default {
   id: 'glass',
-  label: 'Kartu kaca',
+  label: 'theme.glass',
   depth: true,
   colors: COLORS,
   avoid: true,
@@ -86,7 +87,7 @@ export default {
     ctx.textBaseline = 'top';
     ctx.font = `700 ${2.6 * u}px ${FONT_SANS}`;
     ctx.fillStyle = paint(f, COLORS, 'title');
-    ctx.fillText(ellipsize(ctx, tr.title || 'Belum ada lagu', textW), textX, cy0 + pad + 0.5 * u);
+    ctx.fillText(ellipsize(ctx, tr.title || t('track.none'), textW), textX, cy0 + pad + 0.5 * u);
     ctx.font = `400 ${2.2 * u}px ${FONT_SANS}`;
     ctx.fillStyle = paint(f, COLORS, 'artist');
     ctx.fillText(ellipsize(ctx, tr.artist || '', textW), textX, cy0 + pad + 4 * u);

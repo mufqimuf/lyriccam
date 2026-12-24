@@ -1,12 +1,13 @@
 // "Melayang 3D": kartu cover miring melayang + mini player, lirik tulisan tangan di kanan.
+import { t } from '../../i18n.js';
 import { roundRect, drawArt, drawControls, ellipsize, wrapText, FONT_SANS, FONT_HAND } from '../draw.js';
 import { paint } from '../colors.js';
 import { shiftOf } from '../placement.js';
 
 const COLORS = [
-  { key: 'lyric', label: 'Lirik', def: '#ffffff', on: '#14161c' },
-  { key: 'title', label: 'Judul lagu', def: '#ffffff', on: '#14161c' },
-  { key: 'artist', label: 'Artis', def: '#ffffff', alpha: 0.6, on: '#14161c' },
+  { key: 'lyric', label: 'color.lyric', def: '#ffffff', on: '#14161c' },
+  { key: 'title', label: 'color.songTitle', def: '#ffffff', on: '#14161c' },
+  { key: 'artist', label: 'field.artist', def: '#ffffff', alpha: 0.6, on: '#14161c' },
 ];
 
 function clamp01(v) {
@@ -48,7 +49,7 @@ function wrapWords(ctx, words, maxW) {
 
 export default {
   id: 'float-3d',
-  label: 'Melayang 3D',
+  label: 'theme.float-3d',
   depth: true,
   colors: COLORS,
   avoid: true,
@@ -93,7 +94,7 @@ export default {
     const textW = barW - 14 * u;
     ctx.font = `700 ${3 * u}px ${FONT_SANS}`;
     ctx.fillStyle = paint(f, COLORS, 'title');
-    ctx.fillText(ellipsize(ctx, tr.title || 'Belum ada lagu', textW), barX + 2 * u, barY + 2 * u);
+    ctx.fillText(ellipsize(ctx, tr.title || t('track.none'), textW), barX + 2 * u, barY + 2 * u);
     ctx.font = `400 ${2.4 * u}px ${FONT_SANS}`;
     ctx.fillStyle = paint(f, COLORS, 'artist');
     ctx.fillText(ellipsize(ctx, tr.artist || '', textW), barX + 2 * u, barY + 6 * u);

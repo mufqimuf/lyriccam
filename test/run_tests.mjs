@@ -76,6 +76,7 @@ await new Promise((done) => {
 });
 
 await import('./render.tests.mjs');
+await import('./i18n.tests.mjs');
 
 // --- live LRCLIB chain (server context, real network) ---
 const res = await fetchLyrics({ artist: 'Coldplay', title: 'Fix You', duration: 295 });

@@ -17,6 +17,7 @@ import { createRemote } from './sync/remote.js';
 import { createFaceTracker } from './render/faces.js';
 import { sanitizeColors, resolveColors, isHardToRead } from './render/colors.js';
 import { sanitizePositions, shiftFromPos, shiftRange, createPlacer } from './render/placement.js';
+import { t, pickLang, setLang, getLang, onLang } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('camCanvas');
@@ -59,6 +60,8 @@ const posY = $('posY');
 const btnPosReset = $('btnPosReset');
 const chkAvoid = $('chkAvoid');
 const avoidStatusEl = $('avoidStatus');
+const langPicker = $('langPicker');
+const langButtons = Array.from(langPicker.querySelectorAll('[data-lang]'));
 
 const BG = '#0b0d11';
 const DEFAULT_COLOR = 'rgb(60,72,92)';
@@ -74,16 +77,22 @@ const KEY_COLORS = 'lyriccam:colors';
 const KEY_POSITIONS = 'lyriccam:positions';
 const KEY_AVOID = 'lyriccam:avoid';
 const KEY_TAB = 'lyriccam:tab';
+const KEY_LANG = 'lyriccam:lang';
+// Nilai = kunci teks (lihat src/i18n.js).
 const AVOID_TEXT = {
-  off: 'Lirik pindah sendiri kalau menutupi wajah. Gambar kamera tetap di perangkat ini.',
-  noSource: 'Nyalakan kamera atau pakai video dulu.',
-  loading: 'Memuat pelacak wajah...',
-  error: 'Pelacak wajah tidak bisa dimuat. Lirik tetap di posisi biasa.',
-  ready: 'Tracking wajah aktif. Lirik tampil di depan orang supaya terbaca.',
-  wall: 'Tema Lyrics wall memenuhi layar, jadi liriknya tidak ikut menghindar.',
+  off: 'avoid.off',
+  noSource: 'avoid.noSource',
+  loading: 'avoid.loading',
+  error: 'avoid.error',
+  ready: 'avoid.ready',
+  wall: 'avoid.wall',
 };
 const OFFSET_STEP = 0.5;
 const OFFSET_LIMIT = 10;
+
+// Bahasa: pilihan tersimpan, kalau tidak ada ikut bahasa browser. Harus sebelum teks UI apa pun ditulis.
+setLang(pickLang(readPref(KEY_LANG, ['id', 'en'], null), navigator.language));
+applyStaticText();
 
 const reduceQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
 const segmenter = createSegmenter();
@@ -146,10 +155,37 @@ function fmtTime(sec) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
-function setStatus(msg, kind = '') {
-  statusEl.textContent = msg;
+// Status disimpan sebagai kunci + vars, supaya bisa ditulis ulang saat bahasa berganti.
+let statusState = { key: 'st.ready', kind: '', vars: null };
+
+function setStatus(key, kind = '', vars = null) {
+  statusState = { key, kind, vars };
+  renderStatus();
+}
+
+function renderStatus() {
+  const { key, kind, vars } = statusState;
+  statusEl.textContent = t(key, vars);
   statusEl.classList.remove('err', 'warn');
   if (kind === 'err' || kind === 'warn') statusEl.classList.add(kind);
+}
+
+// Ganti teks .lbl di dalam tombol. Ikon dan elemen lain tidak disentuh.
+function setLbl(el, key) {
+  el.querySelector('.lbl').textContent = t(key);
+}
+
+function setIco(el, name) {
+  el.querySelector('.ico').dataset.ico = name;
+}
+
+// Teks statis (data-i18n*) dari kamus. Elemen yang teksnya dihitung JS diurus di applyLanguage.
+function applyStaticText() {
+  document.documentElement.lang = getLang();
+  document.title = t('doc.title');
+  for (const el of document.querySelectorAll('[data-i18n]')) el.textContent = t(el.dataset.i18n);
+  for (const el of document.querySelectorAll('[data-i18n-ph]')) el.placeholder = t(el.dataset.i18nPh);
+  for (const el of document.querySelectorAll('[data-i18n-aria]')) el.setAttribute('aria-label', t(el.dataset.i18nAria));
 }
 
 function updateClockText(t) {
@@ -298,7 +334,7 @@ function frame() {
 // ---------- sumber: kamera / file ----------
 
 function setCameraButton(on) {
-  btnCamera.textContent = on ? 'Matikan kamera' : 'Nyalakan kamera';
+  setLbl(btnCamera, on ? 'btn.cameraOff' : 'btn.cameraOn');
   btnCamera.setAttribute('aria-pressed', String(on));
 }
 
@@ -327,33 +363,31 @@ function maybeLoadSegmenter() {
   if (!chkDepth.checked || !source || !theme.depth) return;
   if (avoidOn && theme.avoid && theme.lyricsLayer === 'back' && !faceTracker.error) return;
   segLoading = true;
-  setStatus('Memuat model pemisah orang...');
+  setStatus('st.loadingSeg');
   segmenter.load().then(() => {
     segLoading = false;
-    if (segmenter.ready) setStatus('Siap.');
-    else setStatus('Efek orang di depan tidak tersedia di browser ini.', 'warn');
+    if (segmenter.ready) setStatus('st.ready');
+    else setStatus('st.segFail', 'warn');
   });
 }
 
 btnCamera.addEventListener('click', async () => {
   if (source && source.kind === 'camera') {
     setSource(null);
-    setStatus('Kamera dimatikan. Lirik tetap tampil di canvas.');
+    setStatus('st.camOff');
     return;
   }
   btnCamera.disabled = true;
-  setStatus('Meminta izin kamera...');
+  setStatus('st.camRequest');
   try {
     const cam = await startCamera();
     setSource(cam);
-    setStatus(state.lines.length
-      ? 'Kamera aktif. Tekan Putar untuk mulai.'
-      : 'Kamera aktif. Cari lirik lalu tekan Putar.');
+    setStatus(state.lines.length ? 'st.camOnLyrics' : 'st.camOnSearch');
   } catch (e) {
     if (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) {
-      setStatus('Kamera ditolak. Izinkan akses kamera di browser, atau lanjut tanpa kamera.', 'err');
+      setStatus('st.camDenied', 'err');
     } else {
-      setStatus(`Kamera gagal: ${e && e.message ? e.message : e}. Lanjut tanpa kamera.`, 'err');
+      setStatus('st.camFail', 'err', { msg: e && e.message ? e.message : e });
     }
   } finally {
     btnCamera.disabled = false;
@@ -364,22 +398,20 @@ fileInput.addEventListener('change', async () => {
   const file = fileInput.files && fileInput.files[0];
   fileInput.value = ''; // supaya file yang sama bisa dipilih lagi
   if (!file) return;
-  setStatus('Memuat file...');
+  setStatus('st.fileLoading');
   try {
     const src = await fileSource(file);
     setSource(src);
-    setStatus(state.lines.length
-      ? 'File aktif. Tekan Putar untuk mulai.'
-      : 'File aktif. Cari lirik lalu tekan Putar.');
+    setStatus(state.lines.length ? 'st.fileOnLyrics' : 'st.fileOnSearch');
   } catch (e) {
-    setStatus(`Gagal memuat file: ${e && e.message ? e.message : e}`, 'err');
+    setStatus('st.fileFail', 'err', { msg: e && e.message ? e.message : e });
   }
 });
 
 btnClearSource.addEventListener('click', () => {
   if (!source || source.kind !== 'file') return;
   setSource(null);
-  setStatus('File dilepas. Lirik tetap tampil di canvas.');
+  setStatus('st.fileRemoved');
 });
 
 chkDepth.addEventListener('change', () => {
@@ -404,11 +436,19 @@ function readOffset() {
 }
 
 function fmtOffset(v) {
-  return `${v < 0 ? '-' : '+'}${Math.abs(v).toFixed(1)} dtk`;
+  return `${v < 0 ? '-' : '+'}${Math.abs(v).toFixed(1)} ${t('unit.sec')}`;
 }
 
-function setAutoStatus(msg) {
-  autoStatusEl.textContent = msg;
+// Pesan status otomatis juga disimpan sebagai kunci + vars.
+let autoState = { key: 'auto.off', vars: null };
+
+function setAutoStatus(key, vars = null) {
+  autoState = { key, vars };
+  renderAutoStatus();
+}
+
+function renderAutoStatus() {
+  autoStatusEl.textContent = t(autoState.key, autoState.vars);
 }
 
 // Lirik dari pemutar sedang diikuti: tombol Putar dan geser dikunci.
@@ -422,7 +462,7 @@ function applyFollowLock() {
   btnPlay.disabled = !hasLyrics || lock;
   seekEl.disabled = !hasLyrics || lock;
   for (const el of [btnPlay, seekEl]) {
-    if (lock) el.title = 'Mengikuti pemutar';
+    if (lock) el.title = t('lock.follow');
     else el.removeAttribute('title');
   }
   updatePlayButton();
@@ -483,10 +523,10 @@ async function onAutoTrack(t) {
   loadedKey = null;
   resetPlayback();
   setLyrics([], false, 0, '');
-  setAutoStatus(t.artist ? `Dari ${t.appLabel}: ${t.title} - ${t.artist}` : `Dari ${t.appLabel}: ${t.title}`);
+  setAutoStatus(t.artist ? 'auto.from' : 'auto.fromTitle', { app: t.appLabel, title: t.title, artist: t.artist });
   inArtist.value = t.artist;
   inTitle.value = t.title;
-  setStatus('Mencari lirik...');
+  setStatus('st.searching');
   const duration = t.durationSec || null;
 
   let outcome = await loadLyrics({ artist: t.artist, title: t.title, duration, origin: 'auto' });
@@ -501,13 +541,23 @@ async function onAutoTrack(t) {
 
   if (outcome === 'ok') return; // status sudah diisi loadLyrics
   if (outcome === 'instrumental') {
-    setStatus('Lagu instrumental, tidak ada lirik.');
+    setStatus('st.instrumental');
     return;
   }
-  setStatus('Lirik untuk lagu ini tidak ketemu. Coba cari manual.', 'err');
+  setStatus('st.notFound', 'err');
 }
 
 // ---------- lirik ----------
+
+// Teks meta lagu: string biasa, { key } (kunci teks), atau { label, source, synced } (lirik dari sumber).
+let metaSpec = '';
+
+function renderTrackMeta() {
+  const m = metaSpec;
+  if (typeof m === 'string') trackMetaEl.textContent = m;
+  else if (m.key) trackMetaEl.textContent = t(m.key);
+  else trackMetaEl.textContent = `${m.label} | ${t('meta.source')}: ${m.source} | ${m.synced ? 'synced' : t('meta.estimate')}`;
+}
 
 function setLyrics(lines, synced, total, metaText, trackInfo = null) {
   state = { lines, synced, duration: total };
@@ -525,7 +575,8 @@ function setLyrics(lines, synced, total, metaText, trackInfo = null) {
   seekEl.max = String(total);
   seekEl.value = '0';
   const hasLyrics = lines.length > 0;
-  trackMetaEl.textContent = metaText;
+  metaSpec = metaText;
+  renderTrackMeta();
   if (hasLyrics) hint.hidden = true;
   applyFollowLock();
 }
@@ -547,7 +598,13 @@ function resetPlayback() {
   updatePlayButton();
 }
 
-btnSearch.dataset.label = btnSearch.textContent;
+// Label tombol cari: kunci disimpan supaya ikut bahasa saat berganti.
+let searchLabelKey = 'btn.search';
+
+function setSearchLabel(key) {
+  searchLabelKey = key;
+  setLbl(btnSearch, key);
+}
 
 // Muat lirik untuk satu lagu. origin: 'manual' (form) atau 'auto' (pemutar).
 // Return: 'ok' | 'instrumental' | 'empty' | 'error' | 'stale'.
@@ -561,14 +618,14 @@ async function loadLyrics({ artist, title, duration, origin }) {
     res = await fetchLyrics({ artist, title, duration });
   } catch (e) {
     if (req !== lyricsReq) return 'stale';
-    if (manual) setStatus(`Lirik tidak ketemu. Cek ejaan artis dan judul. (${e && e.message ? e.message : e})`, 'err');
+    if (manual) setStatus('st.manualFail', 'err', { msg: e && e.message ? e.message : e });
     return 'error';
   }
   if (req !== lyricsReq) return 'stale';
 
   if (res.instrumental) {
-    setLyrics([], false, 0, 'Instrumental');
-    if (manual) setStatus('Lagu instrumental, tidak ada lirik.');
+    setLyrics([], false, 0, { key: 'meta.instrumental' });
+    if (manual) setStatus('st.instrumental');
     return 'instrumental';
   }
 
@@ -577,7 +634,7 @@ async function loadLyrics({ artist, title, duration, origin }) {
   const lines = synced ? parseLrc(res.rawLrc) : estimateTimes(res.lines || [], trackDuration);
   if (!lines.length) {
     setLyrics([], false, 0, '');
-    if (manual) setStatus('Tidak ada teks lirik.', 'err');
+    if (manual) setStatus('st.noText', 'err');
     return 'empty';
   }
 
@@ -590,20 +647,19 @@ async function loadLyrics({ artist, title, duration, origin }) {
     ? `${res.track.artistName || artist} - ${res.track.trackName || title}`
     : `${artist} - ${title}`;
   loadedKey = manual ? null : currentKey; // set sebelum setLyrics supaya kunci tombol benar
-  setLyrics(lines, synced, total,
-    `${label} | sumber: ${res.source} | ${synced ? 'synced' : 'estimasi'}`, trackInfo);
+  setLyrics(lines, synced, total, { label, source: res.source, synced }, trackInfo);
   loadArtwork(track, trackInfo.artist, trackInfo.title);
 
   if (manual) {
     if (synced) {
-      setStatus(`Lirik synced ditemukan (${lines.length} baris). Tekan Putar untuk mulai.`);
+      setStatus('st.syncedFound', '', { n: lines.length });
     } else {
-      setStatus('Lirik tanpa timestamp: waktu diperkirakan rata, geser slider untuk menyesuaikan.', 'warn');
+      setStatus('st.plainManual', 'warn');
     }
   } else if (synced) {
-    setStatus('Lirik siap, mengikuti pemutar.');
+    setStatus('st.followReady');
   } else {
-    setStatus('Lirik tanpa timestamp: waktu diperkirakan rata.', 'warn');
+    setStatus('st.plainAuto', 'warn');
   }
   return 'ok';
 }
@@ -614,25 +670,25 @@ searchForm.addEventListener('submit', async (ev) => {
   const title = inTitle.value.trim();
   const duration = parseFloat(inDuration.value) || null;
   if (!artist) {
-    setStatus('Isi nama artis dulu.', 'err');
+    setStatus('st.needArtist', 'err');
     inArtist.focus();
     return;
   }
   if (!title) {
-    setStatus('Isi judul lagu dulu.', 'err');
+    setStatus('st.needTitle', 'err');
     inTitle.focus();
     return;
   }
 
   resetPlayback();
   btnSearch.disabled = true;
-  btnSearch.textContent = 'Mencari...';
-  setStatus('Mencari lirik...');
+  setSearchLabel('btn.searching');
+  setStatus('st.searching');
   try {
     await loadLyrics({ artist, title, duration, origin: 'manual' });
   } finally {
     btnSearch.disabled = false;
-    btnSearch.textContent = btnSearch.dataset.label;
+    setSearchLabel('btn.search');
   }
 });
 
@@ -641,7 +697,8 @@ searchForm.addEventListener('submit', async (ev) => {
 function updatePlayButton() {
   const playing = Boolean(clock && clock.playing);
   uiPlaying = playing;
-  btnPlay.textContent = playing ? 'Jeda' : 'Putar';
+  setLbl(btnPlay, playing ? 'btn.pause' : 'btn.play');
+  setIco(btnPlay, playing ? 'pause' : 'play');
   btnPlay.setAttribute('aria-pressed', String(playing));
 }
 
@@ -690,12 +747,12 @@ function drawThemeThumb(th) {
   const g = c.getContext('2d');
   g.fillStyle = '#39465c';
   g.fillRect(0, 0, w, h);
-  const lines = ['Malam ini', 'Nyanyi bareng', 'Sampai pagi'].map((text, i) => ({ time: i * 4, text }));
+  const lines = ['thumb.l1', 'thumb.l2', 'thumb.l3'].map((key, i) => ({ time: i * 4, text: t(key) }));
   const words = wordTimings(lines, 1);
   const f = {
     w, h, u: 3.4, t: 7, lines, idx: 1, line: lines[1], progress: 0.75,
     words, wordIdx: words.length - 1,
-    track: { title: 'Judul lagu', artist: 'Artis', duration: 12, art: null, color: 'rgb(94,112,143)' },
+    track: { title: t('color.songTitle'), artist: t('field.artist'), duration: 12, art: null, color: 'rgb(94,112,143)' },
     playing: true, reduced: true, hasSource: true,
     colors: resolveColors(th, {}), shift: { x: 0, y: 0 },
   };
@@ -711,7 +768,10 @@ for (const th of THEMES) {
   b.setAttribute('role', 'radio');
   b.dataset.theme = th.id;
   if (!OUTPUT) b.append(drawThemeThumb(th));
-  b.append(th.label);
+  const lbl = document.createElement('span');
+  lbl.className = 'lbl';
+  lbl.textContent = t(th.label);
+  b.append(lbl);
   themePicker.appendChild(b);
   themeButtons.push(b);
 }
@@ -733,7 +793,7 @@ const formatButtons = Array.from(formatPicker.querySelectorAll('[data-format]'))
 
 function setFormat(fmt, moveFocus = false) {
   if (recording) {
-    setStatus('Hentikan rekam dulu untuk mengganti format.', 'warn');
+    setStatus('st.noRecFormat', 'warn');
     return;
   }
   const key = FORMATS[fmt] ? fmt : DEFAULT_FORMAT;
@@ -748,6 +808,11 @@ function setFormat(fmt, moveFocus = false) {
 
 bindRadio(themePicker, themeButtons, 'theme', setTheme);
 bindRadio(formatPicker, formatButtons, 'format', setFormat);
+
+setSearchLabel(searchLabelKey);
+markRadio(langButtons, 'lang', getLang());
+bindRadio(langPicker, langButtons, 'lang', setLangUi);
+onLang(applyLanguage);
 
 // ---------- tab pengaturan ----------
 
@@ -765,7 +830,7 @@ function visibleTabs() {
 function setTab(name, moveFocus = false) {
   currentTab = name;
   if (twoTabs.matches) name = TAB_PAIR[name] || name;
-  $('tabTema').textContent = twoTabs.matches ? 'Tampilan' : 'Tema';
+  setLbl($('tabTema'), twoTabs.matches ? 'tab.look' : 'tab.theme');
   for (const b of tabButtons) {
     const on = b.dataset.tab === name;
     b.setAttribute('aria-selected', String(on));
@@ -830,7 +895,7 @@ function renderColorUi() {
       const id = `color-${theme.id}-${slot.key}`;
       const label = document.createElement('label');
       label.htmlFor = id;
-      label.textContent = slot.label;
+      label.textContent = t(slot.label);
       const input = document.createElement('input');
       input.type = 'color';
       input.id = id;
@@ -848,7 +913,7 @@ function renderColorUi() {
   const over = theme.colors.filter((s) => hasColorOverride(s.key));
   const hard = over.filter((s) => isHardToRead(s, shown[s.key]));
   colorWarn.hidden = hard.length === 0;
-  colorWarn.textContent = hard.length ? `Warna ${hard.map((s) => s.label).join(', ')} susah dibaca di tema ini.` : '';
+  colorWarn.textContent = hard.length ? t('color.warn', { list: hard.map((s) => t(s.label)).join(', ') }) : '';
   btnColorReset.disabled = over.length === 0;
 }
 
@@ -867,7 +932,11 @@ function renderPosUi() {
   const vy = String(Math.round(p.y * 100));
   if (posX.value !== vx) posX.value = vx;
   if (posY.value !== vy) posY.value = vy;
-  btnPosReset.disabled = !positions[theme.id];
+  // Posisi otomatis: slider dikunci. Tetap bisa digeser kalau tema tidak ikut pindah atau pelacak gagal.
+  const auto = Boolean(avoidOn && theme.avoid && !faceTracker.error);
+  posX.disabled = auto;
+  posY.disabled = auto;
+  btnPosReset.disabled = auto || !positions[theme.id];
 }
 
 function onPosInput() {
@@ -908,8 +977,10 @@ function updateAvoidStatus() {
   else if (faceTracker.error) msg = AVOID_TEXT.error;
   else if (faceTracker.ready) msg = AVOID_TEXT.ready;
   else msg = AVOID_TEXT.loading;
-  if (avoidStatusEl.textContent !== msg) avoidStatusEl.textContent = msg;
+  const text = t(msg);
+  if (avoidStatusEl.textContent !== text) avoidStatusEl.textContent = text;
   chkAvoid.checked = avoidOn;
+  renderPosUi();
 }
 
 function setAvoid(on, push = true) {
@@ -927,7 +998,7 @@ chkAvoid.addEventListener('change', () => setAvoid(chkAvoid.checked));
 // ---------- rekam & share ----------
 
 function setRecordButton(on) {
-  btnRecord.textContent = on ? 'Stop rekam' : 'Rekam';
+  setLbl(btnRecord, on ? 'btn.stopRec' : 'btn.record');
   btnRecord.setAttribute('aria-pressed', String(on));
 }
 
@@ -937,7 +1008,7 @@ function showRecTime() {
 
 async function startRecording() {
   if (!Recorder.isSupported().supported) {
-    setStatus('Browser ini tidak mendukung rekam (butuh Chrome, Firefox, atau Safari modern).', 'err');
+    setStatus('st.noRecSupport', 'err');
     return;
   }
   btnRecord.disabled = true;
@@ -945,7 +1016,7 @@ async function startRecording() {
     await Recorder.start(canvas, { fps: 30 });
   } catch (e) {
     setRecordButton(false);
-    setStatus(`Gagal mulai rekam: ${e && e.message ? e.message : e}`, 'err');
+    setStatus('st.recFail', 'err', { msg: e && e.message ? e.message : e });
     return;
   } finally {
     btnRecord.disabled = false;
@@ -956,7 +1027,7 @@ async function startRecording() {
   showRecTime();
   recBadge.hidden = false;
   recTimer = setInterval(showRecTime, 500);
-  setStatus('Merekam. Tekan Stop rekam untuk selesai. Audio lagu tidak ikut terekam.');
+  setStatus('st.recording');
 }
 
 async function stopRecording() {
@@ -964,16 +1035,16 @@ async function stopRecording() {
   recTimer = 0;
   recBadge.hidden = true;
   btnRecord.disabled = true;
-  setStatus('Menyimpan video...');
+  setStatus('st.saving');
   try {
     const blob = await Recorder.stop();
     lastBlob = blob;
     lastName = `lyriccam-${Date.now()}.${blob.type.includes('mp4') ? 'mp4' : 'webm'}`;
     Recorder.download(blob, lastName);
     btnShare.hidden = false;
-    setStatus(`Video tersimpan (${(blob.size / 1e6).toFixed(1)} MB).`);
+    setStatus('st.saved', '', { mb: (blob.size / 1e6).toFixed(1) });
   } catch (e) {
-    setStatus(`Gagal menyimpan rekaman: ${e && e.message ? e.message : e}`, 'err');
+    setStatus('st.saveFail', 'err', { msg: e && e.message ? e.message : e });
   } finally {
     recording = false;
     setRecordButton(false);
@@ -992,10 +1063,10 @@ btnShare.addEventListener('click', async () => {
     const res = await Share.shareVideo(lastBlob, lastName);
     if (res.aborted) return;
     if (res.method === 'download') {
-      setStatus('Perangkat ini tidak mendukung share, video sudah diunduh.');
+      setStatus('st.shareDownload');
     }
   } catch (e) {
-    setStatus(`Gagal membagikan: ${e && e.message ? e.message : e}`, 'err');
+    setStatus('st.shareFail', 'err', { msg: e && e.message ? e.message : e });
   }
 });
 
@@ -1017,6 +1088,7 @@ function scheduleSettingsPush() {
       colors,
       positions,
       avoid: avoidOn,
+      lang: getLang(),
       v: 1,
     });
   }, 150);
@@ -1025,6 +1097,8 @@ function scheduleSettingsPush() {
 // Terapkan pengaturan dari Chrome. Parameter URL menang dan mengunci field tersebut.
 function applyRemote(s) {
   if (!s || typeof s !== 'object') return;
+  // Bahasa dari Chrome. Di output tidak disimpan ke localStorage.
+  if (s.lang === 'id' || s.lang === 'en') setLang(s.lang);
   if (!urlTheme && THEMES.some((t) => t.id === s.theme) && s.theme !== theme.id) setTheme(s.theme);
   if (!urlFormat && isFormat(s.format) && s.format !== stageEl.dataset.format) setFormat(s.format);
   if (urlDepth === null && (s.depth === 0 || s.depth === 1)) {
@@ -1094,25 +1168,29 @@ async function startOutput() {
 }
 
 // Mode normal: tampilkan status output OBS dan URL-nya.
-function renderObsStatus(st, statusEl) {
+// Status output OBS terakhir (dari poll), supaya bisa ditulis ulang saat bahasa berganti.
+let obsState = null;
+
+function renderObsStatus() {
+  const st = obsState;
   let msg;
   if (!st || Date.now() - st.at > 6000) {
-    msg = 'Belum ada output OBS yang aktif.';
+    msg = t('obs.none');
   } else {
     const d = st.data;
     let cam;
-    if (d.camera === 'ok') cam = d.cameraLabel || 'aktif';
-    else if (d.camera === 'denied') cam = 'ditolak, jalankan OBS lewat bridge/start-obs.cmd';
-    else if (d.camera === 'error') cam = 'gagal';
-    else cam = 'mati';
-    const themeLabel = (THEMES.find((x) => x.id === d.theme) || {}).label || d.theme;
-    msg = `Output OBS aktif. Kamera: ${cam}. Tema: ${themeLabel}.`;
+    if (d.camera === 'ok') cam = d.cameraLabel || t('cam.on');
+    else if (d.camera === 'denied') cam = t('cam.denied');
+    else if (d.camera === 'error') cam = t('cam.error');
+    else cam = t('cam.off');
+    const themeEntry = THEMES.find((x) => x.id === d.theme);
+    msg = t('obs.active', { cam, theme: themeEntry ? t(themeEntry.label) : d.theme });
   }
-  if (statusEl.textContent !== msg) statusEl.textContent = msg;
+  const obsStatusEl = $('obsStatus');
+  if (obsStatusEl.textContent !== msg) obsStatusEl.textContent = msg;
 }
 
 function startObsPanel() {
-  const obsStatusEl = $('obsStatus');
   const obsUrlEl = $('obsUrl');
   const btnCopyObs = $('btnCopyObs');
   obsUrlEl.value = `${location.origin}/?output`;
@@ -1129,12 +1207,49 @@ function startObsPanel() {
         ok = false;
       }
     }
-    btnCopyObs.textContent = ok ? 'Tersalin' : 'Gagal menyalin';
-    setTimeout(() => { btnCopyObs.textContent = 'Salin URL'; }, 1500);
+    setLbl(btnCopyObs, ok ? 'btn.copied' : 'btn.copyFail');
+    setTimeout(() => { setLbl(btnCopyObs, 'btn.copyUrl'); }, 1500);
   });
-  const poll = async () => renderObsStatus(await remote.pullStatus(), obsStatusEl);
+  const poll = async () => {
+    obsState = await remote.pullStatus();
+    renderObsStatus();
+  };
   poll();
   setInterval(poll, 2000);
+  scheduleSettingsPush();
+}
+
+// Semua teks yang dihitung JS ditulis ulang dengan bahasa aktif. Dipanggil tiap bahasa berganti.
+function applyLanguage() {
+  applyStaticText();
+  markRadio(langButtons, 'lang', getLang());
+  renderStatus();
+  renderAutoStatus();
+  renderTrackMeta();
+  setTab(currentTab);
+  for (const b of themeButtons) {
+    const th = getTheme(b.dataset.theme);
+    setLbl(b, th.label);
+    if (!OUTPUT) b.querySelector('canvas').replaceWith(drawThemeThumb(th));
+  }
+  setCameraButton(Boolean(source && source.kind === 'camera'));
+  setRecordButton(recording);
+  setLbl(btnSearch, searchLabelKey);
+  updatePlayButton();
+  offsetLabelEl.textContent = fmtOffset(offset);
+  colorRowsFor = null; // label baris warna dibuat ulang
+  renderColorUi();
+  updateAvoidStatus();
+  refreshDiscordUi();
+  applyFollowLock();
+  renderObsStatus();
+}
+
+// Pilih bahasa dari tombol ID / EN. Di mode output tidak disimpan: bahasa ikut pengaturan dari Chrome.
+function setLangUi(lang, moveFocus = false) {
+  setLang(lang);
+  if (!OUTPUT) savePref(KEY_LANG, getLang());
+  markRadio(langButtons, 'lang', getLang(), moveFocus);
   scheduleSettingsPush();
 }
 
@@ -1146,17 +1261,17 @@ setCameraButton(false);
 setRecordButton(false);
 updatePlayButton();
 updateClockText(0);
-setStatus('Siap.');
+setStatus('st.ready');
 
 // ---------- sumber otomatis: wiring helper bridge ----------
 
 bridge.on('status', ({ connected }) => {
   if (!autoOn) return;
   if (connected) {
-    setAutoStatus('Terhubung. Putar lagu di Spotify atau YouTube.');
+    setAutoStatus('auto.connected');
     bridgeHelpEl.hidden = true;
   } else {
-    setAutoStatus('Helper belum jalan.');
+    setAutoStatus('auto.helperDown');
     bridgeHelpEl.hidden = false;
     pauseIfFollowing();
   }
@@ -1165,7 +1280,7 @@ bridge.on('status', ({ connected }) => {
 });
 bridge.on('idle', () => {
   if (!autoOn) return;
-  setAutoStatus('Terhubung, belum ada lagu yang diputar.');
+  setAutoStatus('auto.idle');
   pauseIfFollowing();
 });
 bridge.on('track', (t) => {
@@ -1181,17 +1296,17 @@ bridge.on('discord', ({ state }) => {
 
 // Teks status Discord. Kunci: autoOff | off | helper | starting | state dari helper.
 const DISCORD_TEXT = {
-  autoOff: 'Nyalakan Deteksi otomatis dulu.',
-  off: 'Mati. Kalau dinyalakan, LyricCam membaca pesan bot musik di jendela Discord. Suara tidak direkam. Share screen teman belum didukung.',
-  helper: 'Helper belum jalan. Jalankan helper dulu, lalu coba lagi.',
-  starting: 'Membaca Discord...',
-  'no-app': 'Discord belum dibuka.',
-  minimized: 'Jendela Discord sedang diperkecil. Buka jendelanya, boleh di belakang aplikasi lain.',
-  'no-chat': 'Buka channel teks tempat bot musik menulis judul lagu.',
-  'no-track': 'Channel terbaca, belum ada lagu dari bot musik.',
-  ok: 'Lagu dari bot musik terbaca.',
-  error: 'Discord tidak bisa dibaca.',
-  missing: 'Helper versi lama. Jalankan ulang helper.',
+  autoOff: 'discord.autoOff',
+  off: 'discord.off',
+  helper: 'discord.helper',
+  starting: 'discord.starting',
+  'no-app': 'discord.no-app',
+  minimized: 'discord.minimized',
+  'no-chat': 'discord.no-chat',
+  'no-track': 'discord.no-track',
+  ok: 'discord.ok',
+  error: 'discord.error',
+  missing: 'discord.missing',
 };
 
 // Checkbox Discord hanya aktif kalau Deteksi otomatis menyala.
@@ -1203,7 +1318,7 @@ function refreshDiscordUi() {
   else if (!discordOn) key = 'off';
   else if (!bridge.connected) key = 'helper';
   else key = discordState || 'starting';
-  discordStatusEl.textContent = DISCORD_TEXT[key] || DISCORD_TEXT.error;
+  discordStatusEl.textContent = t(DISCORD_TEXT[key] || DISCORD_TEXT.error);
 }
 
 function setDiscord(on) {
@@ -1226,12 +1341,12 @@ function setAuto(on) {
   currentKey = null;
   loadedKey = null;
   if (autoOn) {
-    setAutoStatus('Mencari helper...');
+    setAutoStatus('auto.searching');
     bridgeHelpEl.hidden = false;
     bridge.start();
   } else {
     bridge.stop();
-    setAutoStatus('Deteksi otomatis mati. Pakai pencarian manual.');
+    setAutoStatus('auto.off');
     bridgeHelpEl.hidden = true;
   }
   applyFollowLock();
@@ -1248,10 +1363,10 @@ chkAuto.checked = autoOn;
 refreshDiscordUi();
 offsetLabelEl.textContent = fmtOffset(offset);
 if (autoOn) {
-  setAutoStatus('Mencari helper...');
+  setAutoStatus('auto.searching');
   bridge.start();
 } else {
-  setAutoStatus('Deteksi otomatis mati. Pakai pencarian manual.');
+  setAutoStatus('auto.off');
   bridgeHelpEl.hidden = true;
 }
 applyFollowLock();

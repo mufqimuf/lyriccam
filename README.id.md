@@ -16,6 +16,8 @@ Project ini gw buat sebagai **project belajar** — bukan produk. Jadi jangan he
 
 ## Yang baru (Desember 2026)
 
+- **UI bahasa Inggris dan Indonesia:** ganti lewat **ID / EN** di kanan atas. Pertama kali dibuka ngikutin bahasa browser, habis itu pilihan lu diinget.
+- **Ikon** di tab dan tombol utama, dari [Git Aset](https://gitaset.co/icon-set/).
 - **7 tema lirik yang bisa diganti:** Kartu player (kayak "now playing" + cover album), Melayang 3D, Kartu kaca, Kata per kata, Neon glow, Subtitle, Lyrics wall. Gayanya ngikutin template lirik CapCut/TikTok.
 - **Orang di depan lirik:** badan lu dipotong otomatis (MediaPipe selfie segmenter) terus ditaruh di depan tulisan, jadi efeknya kayak berdiri di depan kartu/lirik.
 - **Cover album otomatis** dari iTunes Search API, dipakai buat kartu player dan background blur kalau kamera mati.
@@ -40,10 +42,10 @@ Rekam hasilnya pakai tombol **Rekam**, stop buat selesai — video-nya bakal oto
 
 - **Warna per tema:** di bagian **Tulisan → Warna**, pilih warna buat tiap tulisan di tema yang lagi kepake. Tiap tema inget warnanya sendiri. **Kembalikan** ngereset tema yang lagi kepilih. Ada peringatan kalau warnanya susah dibaca di latar tema itu.
 - **Geser lirik:** di bagian **Posisi lirik**, geser *Kiri / kanan* dan *Atas / bawah*. Tiap tema inget posisinya sendiri. **Kembalikan** ngereset posisinya.
-- **"Jangan tutupi wajah" (tracking wajah):** default mati. Kalau dinyalain, lirik minggir sendiri kalau bakal nutupin wajah lu.
+- **"Jangan tutupi wajah" (tracking wajah):** default mati. Kalau dinyalain, lirik minggir sendiri kalau bakal nutupin wajah lu, dan slider **Posisi lirik** dikunci karena posisinya otomatis. Posisi yang lu simpan balik lagi pas fiturnya dimatiin.
   - Cuma nyari di mana wajah berada. Ga tau siapa orangnya.
   - Gambar kamera ga dikirim atau disimpan.
-  - Modelnya didownload dari Google dan jsDelivr pas pertama kali dipakai.
+  - Pelacaknya (MediaPipe dari Google) jalan di browser lu dan filenya udah ikut di LyricCam, jadi ga butuh internet.
   - Selama nyala, lirik ditaruh di depan orang biar tetap kebaca. Tema Lyrics wall ga ikut geser.
 
 ## Deteksi lagu otomatis
@@ -110,7 +112,7 @@ Progresnya bisa dilihat di [milestones](https://github.com/mufqimuf/lyriccam/mil
 - Kamera: `getUserMedia`, composite di `<canvas>` (layer bawah), motion graphic lirik di atasnya
 - Lirik: [LRCLIB](https://lrclib.net) — gratis, no API key, time-synced LRC format (fallback ke lyrics.ovh kalau LRCLIB gagal)
 - Motion graphic: 7 tema canvas 2D (`src/render/themes/`), tiap tema punya layer belakang dan depan, orangnya digambar di tengah
-- Segmentasi orang: MediaPipe tasks-vision (di-load lazy dari CDN, cuma kalau "Orang di depan lirik" nyala)
+- Segmentasi orang: MediaPipe tasks-vision (filenya ada di `vendor/mediapipe`, dimuat cuma kalau "Orang di depan lirik" nyala)
 - Cover album: iTunes Search API
 - Deteksi lagu: helper PowerShell (`bridge/`) baca Windows media session (SMTC), diserve di `localhost:8771`
 - Recording: `canvas.captureStream()` + `MediaRecorder` → WebM/MP4
@@ -123,6 +125,7 @@ Progresnya bisa dilihat di [milestones](https://github.com/mufqimuf/lyriccam/mil
 lyriccam/
 ├── index.html              # UI utama
 ├── src/
+│   ├── i18n.js             # teks UI bahasa Inggris dan Indonesia
 │   ├── main.js             # wiring: kamera → canvas → karaoke → rekam/share
 │   ├── camera/camera.js    # getUserMedia + render video ke canvas
 │   ├── lyrics/
@@ -143,6 +146,8 @@ lyriccam/
 │   │   ├── cleanTrack.js   # rapihin judul YouTube (Official Video, VEVO, feat.)
 │   │   └── ...             # youtube/spotify/manual (eksperimen lama)
 │   └── sync/remote.js      # sinkron pengaturan Chrome ke output OBS
+├── assets/icons/           # ikon UI dari Git Aset (di luar Lisensi MIT)
+├── vendor/mediapipe/       # tracking wajah dan pemisah orang, jalan lokal
 ├── bin/lyricam.ps1         # perintah `lyricam` (start/stop/restart/status)
 ├── bridge/
 │   ├── start-bridge.cmd    # jalanin helper deteksi lagu (Windows)
@@ -186,7 +191,7 @@ npm test    # parser LRC + karaoke clock + live fetch LRCLIB + modul sources/bri
 
 ## Legal note
 
-Kodenya pakai [Lisensi MIT](LICENSE). Itu cuma buat kodenya, bukan liriknya.
+Kodenya pakai [Lisensi MIT](LICENSE). Itu cuma buat kodenya, bukan liriknya. File MediaPipe di [`vendor/mediapipe`](vendor/mediapipe) punya Google, lisensinya Apache 2.0. Ikon di [`assets/icons`](assets/icons) dari [Git Aset](https://gitaset.co/licenses/) dan ga termasuk Lisensi MIT. Kalau mau dipakai di proyek lu sendiri, ambil lisensi Git Aset sendiri.
 
 Lirik itu copyrighted. LRCLIB itu database kontribusi user (unofficial). Buat personal/karaoke sendiri sih aman, tapi kalau mau komersial, cari lisensi lirik dulu (Musixmatch atau sejenisnya).
 

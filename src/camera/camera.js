@@ -1,3 +1,5 @@
+import { t } from '../i18n.js';
+
 // camera.js — sumber video/foto: kamera (getUserMedia) atau file lokal.
 // Modul ini TIDAK menggambar dan TIDAK menjalankan rAF. Pemilik render loop ada di main.js.
 // Setiap sumber: { kind: 'camera' | 'file', el, mirror, stop() }.
@@ -98,7 +100,7 @@ export async function fileSource(file) {
         },
       };
     }
-    throw new Error('Pilih file video atau foto.');
+    throw new Error(t('err.pickFile'));
   } catch (err) {
     URL.revokeObjectURL(url);
     throw err;
