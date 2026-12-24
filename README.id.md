@@ -84,10 +84,12 @@ Naik sedikit-sedikit dulu (0.0.1 per versi), baru ke 1.0.0 kalau semua fitur yan
 | Versi | Fokus |
 |---|---|
 | v0.1.1 | Benerin bug dan kerapian repo |
-| v0.1.2 | Lagu dari Discord lepas dari beta |
-| v0.1.3 | Tema dan kustomisasi |
+| v0.1.2 | Tema dan kustomisasi |
+| v0.1.3 | Tracking wajah, supaya lirik tidak menutupi wajah |
 | v0.1.4 | Rekaman ada suaranya |
 | v1.0.0 | Rilis stabil |
+
+Lagu dari Discord tetap beta dan ditunda dulu.
 
 Progresnya bisa dilihat di [milestones](https://github.com/mufqimuf/lyriccam/milestones) dan [issues](https://github.com/mufqimuf/lyriccam/issues). Mau ikut bantu? Baca [CONTRIBUTING.md](CONTRIBUTING.md).
 

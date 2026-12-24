@@ -84,10 +84,12 @@ Small steps first (0.0.1 at a time), then 1.0.0 once every planned feature is fi
 | Version | Focus |
 |---|---|
 | v0.1.1 | Fixes and repo basics |
-| v0.1.2 | Discord song source out of beta |
-| v0.1.3 | Themes and customisation |
+| v0.1.2 | Themes and customisation |
+| v0.1.3 | Face tracking, so lyrics stay off your face |
 | v0.1.4 | Recording with sound |
 | v1.0.0 | Stable release |
+
+The Discord song source stays in beta and is on hold for now.
 
 Progress is tracked in [milestones](https://github.com/mufqimuf/lyriccam/milestones) and [issues](https://github.com/mufqimuf/lyriccam/issues). Want to help? Read [CONTRIBUTING.md](CONTRIBUTING.md).
 
