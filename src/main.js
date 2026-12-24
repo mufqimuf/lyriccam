@@ -76,10 +76,10 @@ const KEY_AVOID = 'lyriccam:avoid';
 const KEY_TAB = 'lyriccam:tab';
 const AVOID_TEXT = {
   off: 'Lirik pindah sendiri kalau menutupi wajah. Gambar kamera tetap di perangkat ini.',
-  noSource: 'Nyalakan kamera atau pakai video dulu.',
+  noSource: 'Posisi lirik diatur otomatis. Nyalakan kamera atau pakai video dulu.',
   loading: 'Memuat pelacak wajah...',
   error: 'Pelacak wajah tidak bisa dimuat. Lirik tetap di posisi biasa.',
-  ready: 'Tracking wajah aktif. Lirik tampil di depan orang supaya terbaca.',
+  ready: 'Posisi lirik diatur otomatis. Lirik tampil di depan orang supaya terbaca.',
   wall: 'Tema Lyrics wall memenuhi layar, jadi liriknya tidak ikut menghindar.',
 };
 const OFFSET_STEP = 0.5;
@@ -867,7 +867,11 @@ function renderPosUi() {
   const vy = String(Math.round(p.y * 100));
   if (posX.value !== vx) posX.value = vx;
   if (posY.value !== vy) posY.value = vy;
-  btnPosReset.disabled = !positions[theme.id];
+  // Posisi otomatis: slider dikunci. Tetap bisa digeser kalau tema tidak ikut pindah atau pelacak gagal.
+  const auto = Boolean(avoidOn && theme.avoid && !faceTracker.error);
+  posX.disabled = auto;
+  posY.disabled = auto;
+  btnPosReset.disabled = auto || !positions[theme.id];
 }
 
 function onPosInput() {
@@ -910,6 +914,7 @@ function updateAvoidStatus() {
   else msg = AVOID_TEXT.loading;
   if (avoidStatusEl.textContent !== msg) avoidStatusEl.textContent = msg;
   chkAvoid.checked = avoidOn;
+  renderPosUi();
 }
 
 function setAvoid(on, push = true) {

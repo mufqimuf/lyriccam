@@ -40,7 +40,7 @@ Rekam hasilnya pakai tombol **Rekam**, stop buat selesai — video-nya bakal oto
 
 - **Warna per tema:** di bagian **Tulisan → Warna**, pilih warna buat tiap tulisan di tema yang lagi kepake. Tiap tema inget warnanya sendiri. **Kembalikan** ngereset tema yang lagi kepilih. Ada peringatan kalau warnanya susah dibaca di latar tema itu.
 - **Geser lirik:** di bagian **Posisi lirik**, geser *Kiri / kanan* dan *Atas / bawah*. Tiap tema inget posisinya sendiri. **Kembalikan** ngereset posisinya.
-- **"Jangan tutupi wajah" (tracking wajah):** default mati. Kalau dinyalain, lirik minggir sendiri kalau bakal nutupin wajah lu.
+- **"Jangan tutupi wajah" (tracking wajah):** default mati. Kalau dinyalain, lirik minggir sendiri kalau bakal nutupin wajah lu, dan slider **Posisi lirik** dikunci karena posisinya otomatis. Posisi yang lu simpan balik lagi pas fiturnya dimatiin.
   - Cuma nyari di mana wajah berada. Ga tau siapa orangnya.
   - Gambar kamera ga dikirim atau disimpan.
   - Modelnya didownload dari Google dan jsDelivr pas pertama kali dipakai.

@@ -240,6 +240,8 @@
   }
   .check input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
   .check:has(input:disabled) { opacity: 0.5; cursor: not-allowed; }
+  .slide-row:has(input:disabled) { opacity: 0.5; }
+  .slide-row input:disabled { cursor: not-allowed; }
   .check + .meta { padding-left: 28px; }
 
   code { font-size: 12px; padding: 1px 5px; border-radius: 4px; background: var(--surface-2); color: var(--fg); }

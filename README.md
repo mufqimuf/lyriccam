@@ -40,7 +40,7 @@ Record with **Rekam**, click stop when done — the video auto-downloads (WebM o
 
 - **Colours per theme:** under **Tulisan → Warna**, pick a colour for each text of the active theme. Every theme remembers its own colours. **Kembalikan** resets the current theme. A warning shows when a colour is hard to read on that theme's background.
 - **Move the lyrics:** under **Posisi lirik**, drag *Kiri / kanan* (left / right) and *Atas / bawah* (up / down). Every theme remembers its own position. **Kembalikan** resets it.
-- **"Jangan tutupi wajah" (keep lyrics off the face):** off by default. When it is on, the lyrics move away when they would cover your face.
+- **"Jangan tutupi wajah" (keep lyrics off the face):** off by default. When it is on, the lyrics move away when they would cover your face, and the **Posisi lirik** sliders are locked because the position is automatic. Your saved position comes back when you turn it off.
   - It only finds where a face is. It does not know who the person is.
   - Camera pictures are not sent or saved.
   - The face model is downloaded from Google and jsDelivr the first time you use it.
