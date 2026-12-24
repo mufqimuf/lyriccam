@@ -73,6 +73,7 @@ const KEY_DISCORD = 'lyriccam:discord';
 const KEY_COLORS = 'lyriccam:colors';
 const KEY_POSITIONS = 'lyriccam:positions';
 const KEY_AVOID = 'lyriccam:avoid';
+const KEY_TAB = 'lyriccam:tab';
 const AVOID_TEXT = {
   off: 'Lirik pindah sendiri kalau menutupi wajah. Gambar kamera tetap di perangkat ini.',
   noSource: 'Nyalakan kamera atau pakai video dulu.',
@@ -678,13 +679,39 @@ document.addEventListener('keydown', (e) => {
 
 // ---------- tema & format ----------
 
+// Contoh kecil per tema, digambar sekali oleh kode temanya sendiri (warna bawaan, tanpa gerak).
+function drawThemeThumb(th) {
+  const w = 320;
+  const h = 240;
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  c.setAttribute('aria-hidden', 'true');
+  const g = c.getContext('2d');
+  g.fillStyle = '#39465c';
+  g.fillRect(0, 0, w, h);
+  const lines = ['Malam ini', 'Nyanyi bareng', 'Sampai pagi'].map((text, i) => ({ time: i * 4, text }));
+  const words = wordTimings(lines, 1);
+  const f = {
+    w, h, u: 3.4, t: 7, lines, idx: 1, line: lines[1], progress: 0.75,
+    words, wordIdx: words.length - 1,
+    track: { title: 'Judul lagu', artist: 'Artis', duration: 12, art: null, color: 'rgb(94,112,143)' },
+    playing: true, reduced: true, hasSource: true,
+    colors: resolveColors(th, {}), shift: { x: 0, y: 0 },
+  };
+  th.drawBack(g, f);
+  th.drawFront(g, f);
+  return c;
+}
+
 const themeButtons = [];
 for (const th of THEMES) {
   const b = document.createElement('button');
   b.type = 'button';
   b.setAttribute('role', 'radio');
   b.dataset.theme = th.id;
-  b.textContent = th.label;
+  if (!OUTPUT) b.append(drawThemeThumb(th));
+  b.append(th.label);
   themePicker.appendChild(b);
   themeButtons.push(b);
 }
@@ -721,6 +748,48 @@ function setFormat(fmt, moveFocus = false) {
 
 bindRadio(themePicker, themeButtons, 'theme', setTheme);
 bindRadio(formatPicker, formatButtons, 'format', setFormat);
+
+// ---------- tab pengaturan ----------
+
+const tabButtons = Array.from($('tabs').querySelectorAll('[role="tab"]'));
+
+// Setengah layar yang tinggi hanya punya dua tab (lihat CSS), jadi tab yang tersembunyi diarahkan ke pasangannya.
+const twoTabs = window.matchMedia('(max-width: 1399px) and (min-height: 880px)');
+const TAB_PAIR = { Cari: 'Lagu', Obs: 'Lagu', Tulisan: 'Tema' };
+let currentTab = 'Lagu';
+
+function visibleTabs() {
+  return twoTabs.matches ? tabButtons.filter((b) => !TAB_PAIR[b.dataset.tab]) : tabButtons;
+}
+
+function setTab(name, moveFocus = false) {
+  currentTab = name;
+  if (twoTabs.matches) name = TAB_PAIR[name] || name;
+  $('tabTema').textContent = twoTabs.matches ? 'Tampilan' : 'Tema';
+  for (const b of tabButtons) {
+    const on = b.dataset.tab === name;
+    b.setAttribute('aria-selected', String(on));
+    b.tabIndex = on ? 0 : -1;
+    $(b.getAttribute('aria-controls')).classList.toggle('is-on', on);
+    if (on && moveFocus) b.focus();
+  }
+  savePref(KEY_TAB, currentTab);
+}
+
+tabButtons.forEach((b) => {
+  b.addEventListener('click', () => setTab(b.dataset.tab));
+  b.addEventListener('keydown', (e) => {
+    const tabs = visibleTabs();
+    const i = tabs.indexOf(b);
+    const n = tabs.length;
+    const to = { ArrowLeft: (i - 1 + n) % n, ArrowRight: (i + 1) % n, Home: 0, End: n - 1 }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    setTab(tabs[to].dataset.tab, true);
+  });
+});
+twoTabs.addEventListener('change', () => setTab(currentTab));
+setTab(readPref(KEY_TAB, tabButtons.map((b) => b.dataset.tab), 'Lagu'));
 
 // ---------- warna tulisan, posisi lirik, dan hindari wajah ----------
 
@@ -901,7 +970,7 @@ async function stopRecording() {
     lastBlob = blob;
     lastName = `lyriccam-${Date.now()}.${blob.type.includes('mp4') ? 'mp4' : 'webm'}`;
     Recorder.download(blob, lastName);
-    btnShare.disabled = false;
+    btnShare.hidden = false;
     setStatus(`Video tersimpan (${(blob.size / 1e6).toFixed(1)} MB).`);
   } catch (e) {
     setStatus(`Gagal menyimpan rekaman: ${e && e.message ? e.message : e}`, 'err');

@@ -17,19 +17,25 @@
   })();
 </script>
 <style>
+  /* Tata letak: satu layar tanpa scroll halaman.
+     Atas = nama + status, tengah = preview + pengaturan, bawah = putar + kamera + rekam.
+     Layar kecil/setengah: pengaturan dibagi tab. Layar besar: semua tampil sekaligus. */
   :root {
     --bg: #0b0d11;
     --surface: #13161d;
-    --surface-2: #1a1e27;
-    --line: #262b36;
+    --surface-2: #1c212b;
+    --hover: #262c39;
+    --line: #2a303c;
+    --field-line: #6b7488;
     --fg: #e9ebf1;
-    --muted: #9aa3b5;
+    --muted: #a3acbd;
     --accent: #6cf2c0;
     --accent-ink: #062a1e;
     --danger: #ff7a7a;
     --warn: #f5c06b;
-    --radius: 10px;
-    font-family: ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
+    --radius: 8px;
+    --ctl: 36px;
+    font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, Roboto, sans-serif;
   }
 
   *, *::before, *::after { box-sizing: border-box; }
@@ -39,38 +45,65 @@
     margin: 0;
     background: var(--bg);
     color: var(--fg);
-    min-height: 100dvh;
     font-size: 14px;
-    line-height: 1.5;
+    line-height: 1.4;
   }
+  h1, h2, h3, p { margin: 0; }
 
   .wrap {
-    max-width: 1200px;
-    margin: 0 auto;
-    padding: 24px 16px 32px;
+    height: 100dvh;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
   }
 
-  header { margin-bottom: 20px; }
-  header h1 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: 0.2px; }
-  header p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+  /* --- atas --- */
+  header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    min-height: 44px;
+    padding: 6px 16px;
+  }
+  header h1 { font-size: 16px; font-weight: 700; }
+  .status {
+    flex: 1;
+    min-width: 0;
+    text-align: right;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .status.err { color: var(--danger); }
+  .status.warn { color: var(--warn); }
 
+  /* --- tengah --- */
   main {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 360px;
-    gap: 24px;
-    align-items: start;
+    grid-template-columns: minmax(0, 1fr) 364px;
+    gap: 16px;
+    min-height: 0;
+    padding: 0 16px;
   }
 
-  /* --- stage: canvas mengisi penuh, 4:3 --- */
+  /* Preview selalu muat utuh di ruang yang ada, apa pun formatnya. */
+  .stage-area {
+    container-type: size;
+    display: grid;
+    place-items: center;
+    min-width: 0;
+    min-height: 0;
+  }
   .stage {
+    --r: calc(9 / 16);
     position: relative;
-    width: 100%;
-    aspect-ratio: 4 / 3;
+    width: min(100cqw, 100cqh * var(--r));
+    aspect-ratio: var(--r);
     background: var(--surface);
-    border: 1px solid var(--line);
     border-radius: var(--radius);
     overflow: hidden;
   }
+  .stage::after { content: ""; position: absolute; inset: 0; border: 1px solid var(--line); border-radius: inherit; pointer-events: none; }
+  .stage[data-format="16:9"] { --r: calc(16 / 9); }
+  .stage[data-format="4:3"] { --r: calc(4 / 3); }
   #camCanvas {
     position: absolute;
     inset: 0;
@@ -82,7 +115,7 @@
     position: absolute;
     inset: 0;
     display: flex;
-    align-items: center;
+    align-items: flex-end;
     justify-content: center;
     padding: 24px;
     text-align: center;
@@ -99,219 +132,193 @@
     font-size: 13px;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
-    color: var(--fg);
     text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
   }
-  .rec-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--danger);
-  }
+  .rec-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--danger); }
 
-  /* --- panel kontrol --- */
-  .panel { display: flex; flex-direction: column; }
-  .sec {
-    padding: 16px 0;
-    border-top: 1px solid var(--line);
-  }
-  .sec:first-child { border-top: 0; padding-top: 0; }
-  .sec h2 {
-    margin: 0 0 12px;
-    font-size: 14px;
-    font-weight: 600;
-    color: var(--fg);
-  }
-
-  .field {
+  /* --- pengaturan --- */
+  .panel {
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    margin-bottom: 10px;
+    min-height: 0;
+    background: var(--surface);
+    border-radius: var(--radius);
+    overflow: hidden;
   }
-  .field.narrow { max-width: 180px; }
+  .tabs {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    border-bottom: 1px solid var(--line);
+  }
+  .tabs button {
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    color: var(--muted);
+    box-shadow: inset 0 -2px 0 transparent;
+  }
+  .tabs button:hover { color: var(--fg); background: var(--surface-2); }
+  .tabs button:active { transform: none; }
+  .tabs button[aria-selected="true"] {
+    color: var(--fg);
+    font-weight: 600;
+    box-shadow: inset 0 -2px 0 var(--accent);
+  }
+  .tabs button:focus-visible { outline-offset: -3px; }
+
+  .panes { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 16px; }
+  .col { display: contents; }
+  .sec:not(.is-on) { display: none; }
+  .sec > h2 { display: none; font-size: 15px; font-weight: 600; margin-bottom: 10px; }
+  .group + .group { margin-top: 14px; }
+  .group-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 28px;
+    margin-bottom: 2px;
+  }
+  .group-head h3 { font-size: 14px; font-weight: 600; }
+
+  .meta { font-size: 12px; color: var(--muted); }
+  .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
   .field label { font-size: 13px; color: var(--muted); }
 
   input[type="text"],
   input[type="number"] {
     width: 100%;
-    height: 40px;
-    padding: 0 12px;
-    border: 1px solid var(--line);
+    height: var(--ctl);
+    padding: 0 10px;
+    border: 1px solid var(--field-line);
     border-radius: var(--radius);
-    background: var(--surface-2);
+    background: var(--bg);
     color: var(--fg);
     font: inherit;
   }
   input::placeholder { color: var(--muted); opacity: 1; }
+  input[type="range"] { width: 100%; min-width: 0; height: 24px; margin: 0; accent-color: var(--accent); }
 
-  input[type="range"] {
-    flex: 1;
-    min-width: 0;
-    accent-color: var(--accent);
-  }
-
-  button {
-    font: inherit;
-    height: 40px;
+  button, .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: var(--ctl);
     padding: 0 14px;
-    border: 1px solid var(--line);
+    border: 1px solid transparent;
     border-radius: var(--radius);
     background: var(--surface-2);
     color: var(--fg);
+    font: inherit;
+    white-space: nowrap;
     cursor: pointer;
-    transition: background 0.15s, border-color 0.15s, color 0.15s, transform 0.05s;
+    user-select: none;
+    transition: background 0.15s, color 0.15s;
   }
-  button:hover { background: #222736; }
-  button:active { transform: translateY(1px); }
+  button:hover, .btn:hover { background: var(--hover); }
+  button:active, .btn:active { transform: translateY(1px); }
   button:disabled { opacity: 0.45; cursor: not-allowed; }
-
-  .btn-primary {
-    width: 100%;
-    background: var(--accent);
-    color: var(--accent-ink);
-    border-color: transparent;
-    font-weight: 600;
-  }
-  .btn-primary:hover { background: #8af7d2; }
-
-  #btnRecord[aria-pressed="true"] {
-    border-color: var(--danger);
-    color: var(--danger);
-  }
-
-  .row {
-    display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
-    align-items: center;
-  }
-  .row > button { flex: 1 1 auto; }
-
-  .play-row {
-    display: flex;
-    gap: 10px;
-    align-items: center;
-  }
-  #btnPlay { width: 88px; flex: 0 0 auto; font-weight: 600; }
-  .clock {
-    font-variant-numeric: tabular-nums;
-    font-size: 13px;
-    color: var(--muted);
-    white-space: nowrap;
-  }
-
-  .meta { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
-
-  /* sumber lagu: deteksi otomatis + sinkron */
-  .auto-status { margin: 8px 0 0; font-size: 13px; color: var(--fg); }
-  code {
-    font-size: 12px;
-    padding: 1px 5px;
-    border-radius: 4px;
-    background: var(--surface-2);
-    color: var(--fg);
-  }
-  .sync { margin-top: 14px; }
-  .sync-label { display: block; margin-bottom: 6px; font-size: 13px; color: var(--muted); }
-  .sync-row { flex-wrap: nowrap; }
-  .sync-row > button { flex: 1 1 0; min-width: 0; }
-  .offset {
-    flex: 0 0 auto;
-    min-width: 84px;
-    text-align: center;
-    font-size: 13px;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-  }
-
-  /* bagian "Cari lirik manual": ringkasan tampil seperti h2 */
-  details#manualSearch > summary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin: 0 0 12px;
-    font-size: 14px;
-    font-weight: 600;
-    color: var(--fg);
-    cursor: pointer;
-    list-style: none;
-  }
-  details#manualSearch > summary::-webkit-details-marker { display: none; }
-  details#manualSearch > summary::after {
-    content: "\25BE";
-    color: var(--muted);
-    font-size: 12px;
-    transition: transform 0.15s;
-  }
-  details#manualSearch[open] > summary::after { transform: rotate(180deg); }
-
-  /* segmented control untuk tema */
-  .seg {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 3px;
-    padding: 3px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--surface-2);
-  }
-  .seg button {
-    height: 34px;
-    border: 0;
-    background: transparent;
-    color: var(--muted);
-  }
-  .seg button:hover { background: #222736; color: var(--fg); }
-  .seg button[aria-checked="true"] {
+  .btn-primary, #btnCamera[aria-pressed="false"] {
     background: var(--accent);
     color: var(--accent-ink);
     font-weight: 600;
   }
-
-  /* format stage: 9:16 (default) atau 4:3 */
-  #stage[data-format="9:16"] {
-    width: min(100%, calc((100dvh - 120px) * 9 / 16));
-    aspect-ratio: 9 / 16;
-    margin-inline: auto;
-  }
-  #stage[data-format="16:9"] { aspect-ratio: 16 / 9; }
-  #stage[data-format="4:3"] { aspect-ratio: 4 / 3; }
-  #formatPicker { margin-top: 10px; grid-template-columns: repeat(3, 1fr); }
+  .btn-primary:hover, #btnCamera[aria-pressed="false"]:hover { background: #8af7d2; }
+  #btnRecord[aria-pressed="true"] { border-color: var(--danger); color: var(--danger); }
+  /* Tombol reset hanya tampil kalau memang ada yang diubah. */
+  .btn-text { height: 28px; padding: 0 8px; margin-right: -8px; background: none; color: var(--accent); font-size: 13px; }
+  .btn-text:disabled { visibility: hidden; }
 
   .check {
     display: flex;
     align-items: center;
-    gap: 8px;
-    margin-top: 12px;
-    font-size: 13px;
-    color: var(--fg);
+    gap: 10px;
+    min-height: 32px;
     cursor: pointer;
   }
-  .check input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
+  .check input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+  .check:has(input:disabled) { opacity: 0.5; cursor: not-allowed; }
+  .check + .meta { padding-left: 28px; }
 
-  /* label yang tampil seperti tombol (untuk input file) */
-  .btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    height: 40px;
-    padding: 0 14px;
-    border: 1px solid var(--line);
+  code { font-size: 12px; padding: 1px 5px; border-radius: 4px; background: var(--surface-2); color: var(--fg); }
+
+  /* lagu */
+  .auto-status { padding-left: 28px; font-size: 13px; overflow-wrap: anywhere; }
+  #bridgeHelp { padding-left: 28px; margin-top: 4px; }
+  .sync-row { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .offset { min-width: 76px; text-align: center; font-variant-numeric: tabular-nums; }
+  #searchForm { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: end; }
+
+  /* tema: contoh kecil digambar oleh tema aslinya */
+  #themePicker { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 6px; }
+  #themePicker button {
+    flex-direction: column;
+    gap: 4px;
+    height: auto;
+    padding: 0 0 2px;
+    background: none;
+    color: var(--muted);
+    font-size: 12px;
+  }
+  #themePicker canvas {
+    display: block;
+    width: 100%;
+    aspect-ratio: 4 / 3;
     border-radius: var(--radius);
-    background: var(--surface-2);
-    color: var(--fg);
+    outline: 2px solid transparent;
+    outline-offset: -2px;
+  }
+  #themePicker button:hover { color: var(--fg); }
+  #themePicker button:hover canvas { outline-color: var(--field-line); }
+  #themePicker button[aria-checked="true"] { color: var(--fg); font-weight: 600; }
+  #themePicker button[aria-checked="true"] canvas { outline-color: var(--accent); }
+
+  .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; padding: 2px; border-radius: var(--radius); background: var(--surface-2); }
+  .seg button { height: 32px; padding: 0 4px; border-radius: 6px; background: none; color: var(--muted); font-size: 13px; }
+  .seg button:hover { color: var(--fg); background: var(--hover); }
+  .seg button[aria-checked="true"] { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+
+  /* tulisan */
+  #colorList { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 14px; }
+  .color-row { display: flex; align-items: center; gap: 10px; min-height: 30px; font-size: 13px; line-height: 1.2; }
+  .color-row label { order: 2; flex: 1; cursor: pointer; }
+  .color-row input[type="color"] {
+    flex: none;
+    width: 40px;
+    height: 28px;
+    padding: 0;
+    border: 1px solid var(--field-line);
+    border-radius: 6px;
+    background: none;
     cursor: pointer;
-    user-select: none;
-    transition: background 0.15s;
+    overflow: hidden;
   }
-  .btn:hover { background: #222736; }
-  .row > .btn { flex: 1 1 auto; }
-  .row + .row { margin-top: 8px; }
-  #fileSource:focus-visible + .btn {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
+  .color-row input::-webkit-color-swatch-wrapper { padding: 0; }
+  .color-row input::-webkit-color-swatch { border: 0; }
+  #colorWarn { margin-top: 6px; color: var(--warn); }
+  .slide-row { display: grid; grid-template-columns: 84px 1fr; align-items: center; gap: 10px; min-height: 32px; }
+  .slide-row label { font-size: 13px; color: var(--muted); }
+
+  /* obs */
+  .copy-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin: 8px 0; }
+
+  /* --- bawah --- */
+  .bar {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px 14px;
+    padding: 10px 16px;
   }
+  #btnPlay { width: 76px; font-weight: 600; }
+  .track { min-width: 0; }
+  .track-time { display: flex; align-items: center; gap: 12px; }
+  .clock { font-variant-numeric: tabular-nums; font-size: 13px; color: var(--muted); white-space: nowrap; }
+  #trackMeta { min-height: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .actions { display: flex; gap: 8px; }
+  #fileSource:focus-visible + .btn { outline: 2px solid var(--accent); outline-offset: 2px; }
 
   .visually-hidden {
     position: absolute;
@@ -324,37 +331,59 @@
     white-space: nowrap;
     border: 0;
   }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-  .status {
-    min-height: 40px;
-    margin: 12px 0 0;
-    font-size: 13px;
-    color: var(--muted);
-  }
-  .status.err { color: var(--danger); }
-  .status.warn { color: var(--warn); }
-
-  :focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
+  /* Layar besar: semua pengaturan tampil dalam dua kolom, tab tidak perlu. */
+  @media (min-width: 1400px) and (min-height: 880px) {
+    main { grid-template-columns: minmax(0, 1fr) 768px; }
+    .tabs { display: none; }
+    .panes { display: grid; grid-template-columns: 1fr 1fr; gap: 0 32px; padding: 14px 20px; }
+    .col { display: block; }
+    .sec:not(.is-on) { display: block; }
+    .sec > h2 { display: block; }
+    .sec + .sec { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
   }
 
-  .obs-title {
-    margin: 16px 0 0;
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--fg);
+  /* Layar tinggi tapi tidak lebar (setengah layar): cukup dua tab, isinya digabung. */
+  @media (max-width: 1399px) and (min-height: 880px) {
+    .tabs { grid-template-columns: 1fr 1fr; }
+    .tabs [data-tab="Cari"], .tabs [data-tab="Tulisan"], .tabs [data-tab="Obs"] { display: none; }
+    .col:has(.is-on) .sec { display: block; }
+    .sec + .sec { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+    #paneCari > h2, #paneObs > h2, #paneTulisan > h2 { display: block; }
+    .group + .group { margin-top: 12px; }
   }
-  #btnCopyObs { width: 100%; margin-top: 4px; }
-  #colorWarn { color: var(--warn); }
-  .color-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: 13px; }
-  .color-row input[type="color"] { width: 48px; height: 36px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: none; cursor: pointer; }
-  #btnColorReset, #btnPosReset { width: 100%; margin-top: 8px; }
+
+  /* Setengah layar yang sempit: tombol bawah jadi dua baris. */
+  @media (max-width: 899px) {
+    main { grid-template-columns: minmax(0, 1fr) 336px; gap: 12px; padding: 0 12px; }
+    header { padding: 6px 12px; }
+    .bar { grid-template-columns: auto minmax(0, 1fr); padding: 8px 12px; }
+    .actions { grid-column: 1 / -1; }
+    .actions > :not(.visually-hidden) { flex: 1; }
+  }
+
+  /* HP: preview di atas, pengaturan di bawahnya. */
+  @media (max-width: 639px) {
+    main { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(120px, 1fr) minmax(0, 372px); }
+    .actions > :not(.visually-hidden) { padding: 0 6px; }
+    .panes { padding: 12px; }
+  }
+
+  /* Layar pendek (laptop kecil): rapatkan jarak supaya tetap muat. */
+  @media (max-height: 700px) {
+    .panes { padding: 12px 16px; }
+    .group + .group { margin-top: 10px; }
+  }
+
+  @media (pointer: coarse) {
+    :root { --ctl: 44px; }
+    .check { min-height: 44px; }
+  }
 
   /* --- mode output OBS (?output): hanya canvas, tanpa panel --- */
   html.output, html.output body {
     height: 100%;
-    min-height: 0;
     margin: 0;
     overflow: hidden;
     background: #000;
@@ -362,28 +391,24 @@
   html.output.transparent, html.output.transparent body { background: transparent; }
   html.output header,
   html.output .panel,
+  html.output .bar,
   html.output #hint,
   html.output #recBadge { display: none; }
-  html.output .wrap { max-width: none; margin: 0; padding: 0; }
-  html.output main { display: block; }
+  html.output .wrap, html.output main { display: block; padding: 0; }
+  html.output .stage-area { container-type: normal; display: block; }
   html.output #stage {
     position: fixed;
     inset: 0;
     width: 100vw;
     height: 100vh;
-    max-height: none;
     margin: 0;
     aspect-ratio: auto;
-    border: 0;
     border-radius: 0;
     background: #000;
   }
+  html.output #stage::after { display: none; }
   html.output.transparent #stage { background: transparent; }
   html.output #camCanvas { object-fit: contain; }
-
-  @media (max-width: 959px) {
-    main { grid-template-columns: minmax(0, 1fr); }
-  }
 
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
@@ -398,132 +423,163 @@
   <div class="wrap">
     <header>
       <h1>LyricCam</h1>
-      <p>Kamera + lirik karaoke, langsung di browser.</p>
+      <p id="status" class="status" role="status" aria-live="polite"></p>
     </header>
 
     <main>
-      <div class="stage" id="stage" data-format="9:16">
-        <canvas id="camCanvas" width="720" height="1280" aria-label="Pratinjau kamera dengan lirik"></canvas>
-        <div class="hint" id="hint">Putar lagu di Spotify atau YouTube, atau cari lirik manual.</div>
-        <div class="rec" id="recBadge" hidden>
-          <span class="rec-dot" aria-hidden="true"></span>
-          <span>REC <span id="recTime">0:00</span></span>
+      <div class="stage-area">
+        <div class="stage" id="stage" data-format="9:16">
+          <canvas id="camCanvas" width="720" height="1280" aria-label="Pratinjau kamera dengan lirik"></canvas>
+          <div class="hint" id="hint">Putar lagu di Spotify atau YouTube, atau cari lirik manual.</div>
+          <div class="rec" id="recBadge" hidden>
+            <span class="rec-dot" aria-hidden="true"></span>
+            <span>REC <span id="recTime">0:00</span></span>
+          </div>
         </div>
       </div>
 
-      <aside class="panel">
-        <section class="sec" aria-labelledby="hSource">
-          <h2 id="hSource">Sumber lagu</h2>
-          <label class="check" for="chkAuto">
-            <input id="chkAuto" type="checkbox" checked />
-            <span>Deteksi otomatis</span>
-          </label>
-          <p id="autoStatus" class="auto-status" role="status">Mencari helper...</p>
-          <div id="bridgeHelp" class="meta">Jalankan helper di PC ini: dobel-klik <code>bridge/start-bridge.cmd</code> di folder LyricCam, lalu putar lagu di Spotify atau YouTube.</div>
-          <label class="check" for="chkDiscord">
-            <input id="chkDiscord" type="checkbox" />
-            <span>Baca lagu dari Discord (beta, bot musik)</span>
-          </label>
-          <p id="discordStatus" class="meta" role="status"></p>
-          <div class="sync">
-            <span id="syncLabel" class="sync-label">Sinkron lirik</span>
-            <div class="row sync-row" role="group" aria-labelledby="syncLabel">
-              <button id="btnOffsetMinus" type="button">-0.5 dtk</button>
-              <span id="offsetLabel" class="offset">+0.0 dtk</span>
-              <button id="btnOffsetPlus" type="button">+0.5 dtk</button>
-            </div>
-            <p class="meta">Tambah kalau lirik telat, kurangi kalau lirik kecepatan.</p>
-          </div>
-        </section>
+      <aside class="panel" aria-label="Pengaturan">
+        <div class="tabs" id="tabs" role="tablist" aria-label="Pengaturan">
+          <button type="button" role="tab" id="tabLagu" aria-controls="paneLagu" data-tab="Lagu">Lagu</button>
+          <button type="button" role="tab" id="tabCari" aria-controls="paneCari" data-tab="Cari">Cari</button>
+          <button type="button" role="tab" id="tabTema" aria-controls="paneTema" data-tab="Tema">Tema</button>
+          <button type="button" role="tab" id="tabTulisan" aria-controls="paneTulisan" data-tab="Tulisan">Tulisan</button>
+          <button type="button" role="tab" id="tabObs" aria-controls="paneObs" data-tab="Obs">OBS</button>
+        </div>
 
-        <section class="sec">
-          <details id="manualSearch">
-          <summary>Cari lirik manual (opsional)</summary>
-          <form id="searchForm" novalidate>
-            <div class="field">
-              <label for="inArtist">Artis</label>
-              <input id="inArtist" type="text" placeholder="mis. Coldplay" autocomplete="off" />
-            </div>
-            <div class="field">
-              <label for="inTitle">Judul</label>
-              <input id="inTitle" type="text" placeholder="mis. Fix You" autocomplete="off" />
-            </div>
-            <div class="field narrow">
-              <label for="inDuration">Durasi (detik, opsional)</label>
-              <input id="inDuration" type="number" min="0" step="1" inputmode="numeric" placeholder="mis. 295" />
-            </div>
-            <button id="btnSearch" class="btn-primary" type="submit">Cari lirik</button>
-          </form>
-          </details>
-        </section>
+        <div class="panes">
+          <div class="col">
+            <section class="sec" id="paneLagu" role="tabpanel" aria-labelledby="tabLagu">
+              <h2>Lagu</h2>
+              <div class="group">
+                <label class="check" for="chkAuto">
+                  <input id="chkAuto" type="checkbox" checked />
+                  <span>Deteksi otomatis</span>
+                </label>
+                <p id="autoStatus" class="auto-status" role="status">Mencari helper...</p>
+                <div id="bridgeHelp" class="meta">Jalankan helper di PC ini: dobel-klik <code>bridge/start-bridge.cmd</code> di folder LyricCam, lalu putar lagu di Spotify atau YouTube.</div>
+              </div>
+              <div class="group">
+                <label class="check" for="chkDiscord">
+                  <input id="chkDiscord" type="checkbox" />
+                  <span>Baca lagu dari Discord (beta, bot musik)</span>
+                </label>
+                <p id="discordStatus" class="meta" role="status"></p>
+              </div>
+              <div class="group">
+                <div class="group-head"><h3 id="syncLabel">Sinkron lirik</h3></div>
+                <div class="sync-row" role="group" aria-labelledby="syncLabel">
+                  <button id="btnOffsetMinus" type="button">-0.5 dtk</button>
+                  <span id="offsetLabel" class="offset">+0.0 dtk</span>
+                  <button id="btnOffsetPlus" type="button">+0.5 dtk</button>
+                </div>
+                <p class="meta">Tambah kalau lirik telat, kurangi kalau lirik kecepatan.</p>
+              </div>
+            </section>
 
-        <section class="sec" aria-labelledby="secPutar">
-          <h2 id="secPutar">Putar</h2>
-          <div class="play-row">
-            <button id="btnPlay" type="button" aria-pressed="false" disabled>Putar</button>
-            <input id="seek" type="range" min="0" max="0" step="0.1" value="0" disabled aria-label="Posisi lagu" />
-            <span id="clock" class="clock">0:00 / 0:00</span>
-          </div>
-          <p id="trackMeta" class="meta"></p>
-        </section>
+            <section class="sec" id="paneCari" role="tabpanel" aria-labelledby="tabCari">
+              <h2>Cari lirik manual</h2>
+              <form id="searchForm" novalidate>
+                <div class="field">
+                  <label for="inArtist">Artis</label>
+                  <input id="inArtist" type="text" placeholder="mis. Coldplay" autocomplete="off" />
+                </div>
+                <div class="field">
+                  <label for="inTitle">Judul</label>
+                  <input id="inTitle" type="text" placeholder="mis. Fix You" autocomplete="off" />
+                </div>
+                <div class="field">
+                  <label for="inDuration">Durasi, detik (opsional)</label>
+                  <input id="inDuration" type="number" min="0" step="1" inputmode="numeric" placeholder="mis. 295" />
+                </div>
+                <button id="btnSearch" class="btn-primary" type="submit">Cari lirik</button>
+              </form>
+            </section>
 
-        <section class="sec" aria-labelledby="secTampilan">
-          <h2 id="secTampilan">Tampilan</h2>
-          <div class="seg" id="themePicker" role="radiogroup" aria-label="Tema tampilan"></div>
-          <div class="seg" id="formatPicker" role="radiogroup" aria-label="Format video">
-            <button type="button" role="radio" aria-checked="true" data-format="9:16">9:16 TikTok</button>
-            <button type="button" role="radio" aria-checked="false" data-format="16:9">16:9 Discord</button>
-            <button type="button" role="radio" aria-checked="false" data-format="4:3">4:3</button>
+            <section class="sec" id="paneObs" role="tabpanel" aria-labelledby="tabObs">
+              <h2>Output OBS</h2>
+              <p id="obsStatus">Belum ada output OBS yang aktif.</p>
+              <div class="copy-row">
+                <input id="obsUrl" type="text" readonly aria-label="URL output OBS" />
+                <button id="btnCopyObs" type="button">Salin URL</button>
+              </div>
+              <p class="meta">Tempel URL ini di Browser Source OBS.</p>
+            </section>
           </div>
-          <label class="check" for="chkDepth">
-            <input id="chkDepth" type="checkbox" checked />
-            <span>Orang di depan lirik</span>
-          </label>
-          <p class="meta">Butuh kamera atau video. Model dimuat sekali (sekitar 10 MB).</p>
-          <h3 class="obs-title">Warna tulisan</h3>
-          <div id="colorList"></div>
-          <p id="colorWarn" class="meta" role="status" hidden></p>
-          <button id="btnColorReset" type="button" disabled>Kembali ke warna bawaan</button>
-          <h3 class="obs-title">Posisi lirik</h3>
-          <div class="field">
-            <label for="posX">Kiri / kanan</label>
-            <input id="posX" type="range" min="-100" max="100" step="1" value="0" />
-          </div>
-          <div class="field">
-            <label for="posY">Atas / bawah</label>
-            <input id="posY" type="range" min="-100" max="100" step="1" value="0" />
-          </div>
-          <button id="btnPosReset" type="button" disabled>Kembali ke posisi awal</button>
-          <label class="check" for="chkAvoid">
-            <input id="chkAvoid" type="checkbox" />
-            <span>Jangan tutupi wajah (tracking wajah)</span>
-          </label>
-          <p id="avoidStatus" class="meta" role="status"></p>
-          <h3 class="obs-title">Output OBS</h3>
-          <p id="obsStatus" class="meta">Belum ada output OBS yang aktif.</p>
-          <div class="field">
-            <input id="obsUrl" type="text" readonly aria-label="URL output OBS" />
-          </div>
-          <button id="btnCopyObs" type="button">Salin URL</button>
-        </section>
 
-        <section class="sec" aria-labelledby="secKamera">
-          <h2 id="secKamera">Kamera &amp; rekam</h2>
-          <div class="row">
-            <button id="btnCamera" type="button" aria-pressed="false">Nyalakan kamera</button>
-            <button id="btnRecord" type="button" aria-pressed="false">Rekam</button>
-            <button id="btnShare" type="button" disabled>Bagikan video</button>
-          </div>
-          <div class="row">
-            <input id="fileSource" class="visually-hidden" type="file" accept="video/*,image/*" />
-            <label class="btn" for="fileSource">Pakai video/foto</label>
-            <button id="btnClearSource" type="button" hidden>Lepas file</button>
-          </div>
-        </section>
+          <div class="col">
+            <section class="sec" id="paneTema" role="tabpanel" aria-labelledby="tabTema">
+              <h2>Tema</h2>
+              <div class="group" id="themePicker" role="radiogroup" aria-label="Tema tampilan"></div>
+              <div class="group seg" id="formatPicker" role="radiogroup" aria-label="Format video">
+                <button type="button" role="radio" aria-checked="true" data-format="9:16">9:16 TikTok</button>
+                <button type="button" role="radio" aria-checked="false" data-format="16:9">16:9 Discord</button>
+                <button type="button" role="radio" aria-checked="false" data-format="4:3">4:3</button>
+              </div>
+              <div class="group">
+                <label class="check" for="chkDepth">
+                  <input id="chkDepth" type="checkbox" checked />
+                  <span>Orang di depan lirik</span>
+                </label>
+                <p class="meta">Butuh kamera atau video. Unduh sekali, sekitar 10 MB.</p>
+              </div>
+            </section>
 
-        <p id="status" class="status" role="status" aria-live="polite"></p>
+            <section class="sec" id="paneTulisan" role="tabpanel" aria-labelledby="tabTulisan">
+              <h2>Tulisan</h2>
+              <div class="group">
+                <div class="group-head">
+                  <h3>Warna</h3>
+                  <button id="btnColorReset" class="btn-text" type="button" aria-label="Kembalikan warna bawaan" disabled>Kembalikan</button>
+                </div>
+                <div id="colorList"></div>
+                <p id="colorWarn" class="meta" role="status" hidden></p>
+              </div>
+              <div class="group">
+                <div class="group-head">
+                  <h3>Posisi lirik</h3>
+                  <button id="btnPosReset" class="btn-text" type="button" aria-label="Kembalikan posisi awal" disabled>Kembalikan</button>
+                </div>
+                <div class="slide-row">
+                  <label for="posX">Kiri / kanan</label>
+                  <input id="posX" type="range" min="-100" max="100" step="1" value="0" />
+                </div>
+                <div class="slide-row">
+                  <label for="posY">Atas / bawah</label>
+                  <input id="posY" type="range" min="-100" max="100" step="1" value="0" />
+                </div>
+              </div>
+              <div class="group">
+                <label class="check" for="chkAvoid">
+                  <input id="chkAvoid" type="checkbox" />
+                  <span>Jangan tutupi wajah</span>
+                </label>
+                <p id="avoidStatus" class="meta" role="status"></p>
+              </div>
+            </section>
+          </div>
+        </div>
       </aside>
     </main>
+
+    <div class="bar" role="group" aria-label="Putar dan rekam">
+      <button id="btnPlay" type="button" aria-pressed="false" disabled>Putar</button>
+      <div class="track">
+        <div class="track-time">
+          <input id="seek" type="range" min="0" max="0" step="0.1" value="0" disabled aria-label="Posisi lagu" />
+          <span id="clock" class="clock">0:00 / 0:00</span>
+        </div>
+        <p id="trackMeta" class="meta"></p>
+      </div>
+      <div class="actions">
+        <button id="btnCamera" type="button" aria-pressed="false">Nyalakan kamera</button>
+        <input id="fileSource" class="visually-hidden" type="file" accept="video/*,image/*" />
+        <label class="btn" for="fileSource">Pakai file</label>
+        <button id="btnClearSource" type="button" hidden>Lepas file</button>
+        <button id="btnRecord" type="button" aria-pressed="false">Rekam</button>
+        <button id="btnShare" type="button" hidden>Bagikan</button>
+      </div>
+    </div>
   </div>
 
   <script type="module" src="./src/main.js"></script>
