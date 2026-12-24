@@ -3,7 +3,7 @@
 [English](README.md) | **Bahasa Indonesia**
 
 <div align="center">
-  <img src="docs/screenshot.png" alt="LyricCam" width="700">
+  <img src="docs/screenshot.id.png" alt="LyricCam: pratinjau di kiri, pengaturan lagu, tema, tulisan, dan OBS di kanan" width="900">
 </div>
 
 ## Apaan nih LyricCam?
@@ -29,6 +29,11 @@ Project ini gw buat sebagai **project belajar** — bukan produk. Jadi jangan he
 - **Semua dalam satu layar:** preview, pengaturan, dan tombol utama selalu kelihatan tanpa scroll, di layar penuh atau setengah layar browser. Tema dipilih dari contoh kecil. Di HP pengaturannya masih bisa scroll sedikit.
 - **UI dirombak:** panel kontrol baru, status jelas (loading / error / kosong), dukung reduced motion.
 - **Bug yang dibenerin:** lirik dobel (DOM + canvas), loop kamera dobel, rekaman macet kalau gagal start, lirik polos nampilin baris terakhir, timestamp LRC 1 digit salah parse, ekstensi file share selalu `.webm`, glow chorus nyala di semua baris yang sama, Enter buat cari belum jalan.
+
+<div align="center">
+  <img src="docs/themes.png" alt="7 tema lirik berjejer" width="100%">
+  <br><sub>Dari kiri: Kartu player, Melayang 3D, Kartu kaca, Kata per kata, Neon glow, Subtitle, Lyrics wall</sub>
+</div>
 
 ## Cara pakai (3 langkah, ga perlu ribet)
 
