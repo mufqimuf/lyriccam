@@ -24,6 +24,7 @@ Project ini gw buat sebagai **project belajar** — bukan produk. Jadi jangan he
 - **Perintah `lyricam`:** nyalain web + helper dari folder mana pun (Windows).
 - **Pakai sebagai kamera di Discord/Zoom** lewat OBS Virtual Camera (halaman `?output`). Pengaturan di Chrome otomatis kesalin ke OBS, kamera NVIDIA Broadcast dipilih otomatis.
 - **Format baru:** 9:16 TikTok, 16:9 Discord, 4:3.
+- **Semua dalam satu layar:** preview, pengaturan, dan tombol utama selalu kelihatan tanpa scroll, di layar penuh atau setengah layar browser. Tema dipilih dari contoh kecil. Di HP pengaturannya masih bisa scroll sedikit.
 - **UI dirombak:** panel kontrol baru, status jelas (loading / error / kosong), dukung reduced motion.
 - **Bug yang dibenerin:** lirik dobel (DOM + canvas), loop kamera dobel, rekaman macet kalau gagal start, lirik polos nampilin baris terakhir, timestamp LRC 1 digit salah parse, ekstensi file share selalu `.webm`, glow chorus nyala di semua baris yang sama, Enter buat cari belum jalan.
 
@@ -31,14 +32,14 @@ Project ini gw buat sebagai **project belajar** — bukan produk. Jadi jangan he
 
 1. Buka demo-nya, klik **"Nyalakan kamera"** (butuh izin kamera di browser — wajib HTTPS)
 2. Isi nama artis + judul lagu, misal `nosstress` + `pegang tanganku`, klik **"Cari lirik"**
-3. Klik **Putar** — lirik bakal nyala karaoke-style di atas kamera lu. Mau lebih epic, ganti tema di bagian **Tampilan** (7 pilihan)
+3. Klik **Putar** — lirik bakal nyala karaoke-style di atas kamera lu. Mau lebih epic, ganti tema di bagian **Tema** (7 pilihan; di setengah layar yang tinggi, tab-nya namanya **Tampilan**)
 
-Rekam hasilnya pakai tombol **Rekam**, stop buat selesai — video-nya bakal otomatis ke-download (WebM di Chrome/Firefox, MP4 di Safari). Tombol **Bagikan video** buat langsung share ke WA/IG/mobile share sheet.
+Rekam hasilnya pakai tombol **Rekam**, stop buat selesai — video-nya bakal otomatis ke-download (WebM di Chrome/Firefox, MP4 di Safari). Tombol **Bagikan** (muncul setelah ada rekaman) buat langsung share ke WA/IG/mobile share sheet.
 
 ## Warna tulisan, posisi, dan jangan tutupi wajah
 
-- **Warna per tema:** di bagian **Tampilan → Warna tulisan**, pilih warna buat tiap tulisan di tema yang lagi kepake. Tiap tema inget warnanya sendiri. **Kembali ke warna bawaan** ngereset tema yang lagi kepilih. Ada peringatan kalau warnanya susah dibaca di latar tema itu.
-- **Geser lirik:** di bagian **Posisi lirik**, geser *Kiri / kanan* dan *Atas / bawah*. Tiap tema inget posisinya sendiri. **Kembali ke posisi awal** ngereset posisinya.
+- **Warna per tema:** di bagian **Tulisan → Warna**, pilih warna buat tiap tulisan di tema yang lagi kepake. Tiap tema inget warnanya sendiri. **Kembalikan** ngereset tema yang lagi kepilih. Ada peringatan kalau warnanya susah dibaca di latar tema itu.
+- **Geser lirik:** di bagian **Posisi lirik**, geser *Kiri / kanan* dan *Atas / bawah*. Tiap tema inget posisinya sendiri. **Kembalikan** ngereset posisinya.
 - **"Jangan tutupi wajah" (tracking wajah):** default mati. Kalau dinyalain, lirik minggir sendiri kalau bakal nutupin wajah lu.
   - Cuma nyari di mana wajah berada. Ga tau siapa orangnya.
   - Gambar kamera ga dikirim atau disimpan.
@@ -52,15 +53,15 @@ LyricCam bisa baca lagu yang lagi diputar di Spotify desktop atau YouTube (Chrom
 1. Di PC lu, dobel-klik `bridge/start-bridge.cmd` (Windows only, pakai Windows PowerShell 5.1). Biarin jendelanya kebuka.
 2. Buka LyricCam di `http://localhost:8770`. Helper cuma ngizinin origin itu dan demo live, jadi halaman lain ga bisa baca data-nya.
 3. Putar lagu di Spotify atau YouTube. Judul dan artis dibaca dari media session Windows, lirik ke-load otomatis.
-4. Kalau lirik telat atau kecepetan, pakai tombol **-0.5 dtk** / **+0.5 dtk** di bagian **Sumber lagu**.
+4. Kalau lirik telat atau kecepetan, pakai tombol **-0.5 dtk** / **+0.5 dtk** di bagian **Lagu**.
 
-Matiin "Deteksi otomatis" kalau mau nyari lirik manual (ada di "Cari lirik manual (opsional)").
+Matiin "Deteksi otomatis" kalau mau nyari lirik manual (ada di **Cari lirik manual**, atau tab **Cari** kalau jendelanya kecil).
 
 ## Lagu dari Discord (beta, opsional)
 
 LyricCam juga bisa baca judul lagu dari pesan bot musik di Discord. Opsi ini mati secara default.
 
-1. Nyalain dulu "Deteksi otomatis", lalu centang **Baca lagu dari Discord (beta, bot musik)** di bagian Sumber lagu.
+1. Nyalain dulu "Deteksi otomatis", lalu centang **Baca lagu dari Discord (beta, bot musik)** di bagian **Lagu**.
 2. Pastiin channel teks tempat bot musik nulis judul lagu sudah kebuka di jendela Discord. Jendelanya boleh ketutup aplikasi lain, tapi jangan diperkecil (minimize).
 3. Lagu dari Spotify, YouTube, atau pemutar lain tetap diutamakan selama lagunya diputar. Lagu dari Discord dipakai kalau tidak ada yang diputar.
 4. Yang dibaca cuma pesan yang ditandai APP/BOT. Tidak ada audio yang direkam, dan voice channel tidak disentuh. Yang keluar dari PC cuma judul dan artis, ke layanan lirik dan iTunes (buat cover).

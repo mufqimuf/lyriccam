@@ -24,21 +24,22 @@ I built this as a **learning project** — not a product. So don't expect polish
 - **The `lyricam` command:** start the web app + helper from any folder (Windows).
 - **Use it as your camera in Discord/Zoom** through OBS Virtual Camera (the `?output` page). Settings from Chrome are copied to OBS, and the NVIDIA Broadcast camera is picked automatically.
 - **New formats:** 9:16 TikTok, 16:9 Discord, 4:3.
-- **Reworked UI:** new control panel, clear loading / error / empty states, reduced motion support.
+- **Everything on one screen:** the preview, the settings, and the main buttons stay visible without scrolling, full screen or in half a browser window. Themes are picked from small previews. On phones the settings can still scroll a little.
+- **Reworked UI:** clear loading / error / empty states, reduced motion support.
 - **Bug fixes:** doubled lyrics (DOM + canvas), doubled camera loop, recorder stuck after a failed start, plain lyrics showing the last line, 1-digit LRC fractions parsed wrong, share extension always `.webm`, chorus glow lighting every copy of a line, Enter-to-search not working.
 
 ## How to use (3 steps, no hassle)
 
 1. Open the demo, click **"Nyalakan kamera"** (needs camera permission — HTTPS required)
 2. Type artist + song title, e.g. `nosstress` + `pegang tanganku`, click **"Cari lirik"**
-3. Click **Putar** — lyrics light up karaoke-style over your camera. Want it fancier? Switch themes under **Tampilan** (7 options)
+3. Click **Putar** — lyrics light up karaoke-style over your camera. Want it fancier? Switch themes under **Tema** (7 options; in a tall half-width window the tab is called **Tampilan**)
 
-Record with **Rekam**, click stop when done — the video auto-downloads (WebM on Chrome/Firefox, MP4 on Safari). Use **Bagikan video** to share straight to WhatsApp/IG/mobile share sheet.
+Record with **Rekam**, click stop when done — the video auto-downloads (WebM on Chrome/Firefox, MP4 on Safari). Use **Bagikan** (it appears after a recording) to share straight to WhatsApp/IG/mobile share sheet.
 
 ## Text colours, position, and keeping lyrics off your face
 
-- **Colours per theme:** under **Tampilan → Warna tulisan**, pick a colour for each text of the active theme. Every theme remembers its own colours. **Kembali ke warna bawaan** resets the current theme. A warning shows when a colour is hard to read on that theme's background.
-- **Move the lyrics:** under **Posisi lirik**, drag *Kiri / kanan* (left / right) and *Atas / bawah* (up / down). Every theme remembers its own position. **Kembali ke posisi awal** resets it.
+- **Colours per theme:** under **Tulisan → Warna**, pick a colour for each text of the active theme. Every theme remembers its own colours. **Kembalikan** resets the current theme. A warning shows when a colour is hard to read on that theme's background.
+- **Move the lyrics:** under **Posisi lirik**, drag *Kiri / kanan* (left / right) and *Atas / bawah* (up / down). Every theme remembers its own position. **Kembalikan** resets it.
 - **"Jangan tutupi wajah" (keep lyrics off the face):** off by default. When it is on, the lyrics move away when they would cover your face.
   - It only finds where a face is. It does not know who the person is.
   - Camera pictures are not sent or saved.
@@ -52,15 +53,15 @@ LyricCam can read what's playing in Spotify desktop or YouTube (Chrome/Edge), an
 1. On your PC, double-click `bridge/start-bridge.cmd` (Windows only, needs Windows PowerShell 5.1). Leave the window open.
 2. Open LyricCam at `http://localhost:8770`. The helper only allows that origin and the live demo to read its data.
 3. Play a song in Spotify or YouTube. The title and artist come from the Windows media session, and lyrics load automatically.
-4. If lyrics are late or early, use the **-0.5 s** / **+0.5 s** buttons under **Sumber lagu**.
+4. If lyrics are late or early, use the **-0.5 s** / **+0.5 s** buttons under **Lagu**.
 
-Turn off "Deteksi otomatis" to search lyrics manually instead (under "Cari lirik manual (opsional)").
+Turn off "Deteksi otomatis" to search lyrics manually instead (under **Cari lirik manual**, or the **Cari** tab in a small window).
 
 ## Songs from Discord (beta, optional)
 
 LyricCam can also read song titles from a music bot's messages in Discord. This option is off by default.
 
-1. Turn on "Deteksi otomatis" first, then tick **Baca lagu dari Discord (beta, bot musik)** under the Sumber lagu section.
+1. Turn on "Deteksi otomatis" first, then tick **Baca lagu dari Discord (beta, bot musik)** under **Lagu**.
 2. Make sure the text channel where the music bot writes song titles is open in the Discord window. The window may be behind other apps, but do not minimize it.
 3. Songs from Spotify, YouTube, or another player still win while they are playing. A Discord song is used only when nothing else is playing.
 4. Only messages tagged APP/BOT are read. No audio is recorded, and voice channels are never touched. Only the title and artist leave your PC, sent to the lyric service and to iTunes (for the cover).
