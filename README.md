@@ -3,7 +3,7 @@
 **English** | [Bahasa Indonesia](README.id.md)
 
 <div align="center">
-  <img src="docs/screenshot.png" alt="LyricCam" width="700">
+  <img src="docs/screenshot.png" alt="LyricCam with the preview on the left and the song, theme, text and OBS settings on the right" width="900">
 </div>
 
 ## What is LyricCam?
@@ -29,6 +29,11 @@ I built this as a **learning project** — not a product. So don't expect polish
 - **Everything on one screen:** the preview, the settings, and the main buttons stay visible without scrolling, full screen or in half a browser window. Themes are picked from small previews. On phones the settings can still scroll a little.
 - **Reworked UI:** clear loading / error / empty states, reduced motion support.
 - **Bug fixes:** doubled lyrics (DOM + canvas), doubled camera loop, recorder stuck after a failed start, plain lyrics showing the last line, 1-digit LRC fractions parsed wrong, share extension always `.webm`, chorus glow lighting every copy of a line, Enter-to-search not working.
+
+<div align="center">
+  <img src="docs/themes.png" alt="The 7 lyric themes side by side" width="100%">
+  <br><sub>Left to right: Player card, Floating 3D, Glass card, Word by word, Neon glow, Subtitle, Lyrics wall</sub>
+</div>
 
 ## How to use (3 steps, no hassle)
 
@@ -80,7 +85,7 @@ To use the lyrics video as your camera in Discord or Zoom:
 4. Choose the theme and format in the normal page in Chrome. OBS follows within about 1 second.
 5. In OBS click "Start Virtual Camera", then pick "OBS Virtual Camera" in Discord/Zoom.
 
-Notes: the NVIDIA Broadcast camera is picked automatically when it exists. The **Output OBS** block in the Chrome panel shows the camera status inside OBS (for example "ditolak" when OBS was not started with `start-obs.cmd`). The Chrome tab does not need to stay open for OBS, but changing settings does need the Chrome page open. Add `?transparent` to the URL if you want to layer it over other sources.
+Notes: the NVIDIA Broadcast camera is picked automatically when it exists. The **OBS output** block in the Chrome panel shows the camera status inside OBS (for example "denied" when OBS was not started with `start-obs.cmd`). The Chrome tab does not need to stay open for OBS, but changing settings does need the Chrome page open. Add `?transparent` to the URL if you want to layer it over other sources.
 
 If your lyrics look mirrored in your own Discord preview, that is normal: Discord mirrors your self view only, others see the text correctly. In Zoom you can turn it off under Settings, Video, "Mirror my video".
 
