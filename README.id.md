@@ -191,8 +191,11 @@ python3 -m http.server 8770
 
 Unit test:
 ```bash
-npm test    # parser LRC + karaoke clock + live fetch LRCLIB + modul sources/bridge/sync
+npm test             # offline: parser LRC, karaoke clock, tema, sources/bridge/sync, skrip PowerShell (Windows)
+npm run test:live    # manggil LRCLIB asli, dilewati dengan peringatan kalau layanannya lagi mati
 ```
+
+GitHub Actions jalanin dua-duanya di tiap pull request dan tiap push ke `main`.
 
 ## Legal note
 
