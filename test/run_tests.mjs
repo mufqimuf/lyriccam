@@ -1,7 +1,6 @@
 import { parseLrc, parsePlain, estimateTimes } from '../src/lyrics/lrcParser.js';
 import { KaraokeClock, activeLineIndex, lyricWindow, wordTimings, activeWordIndex } from '../src/lyrics/karaoke.js';
 import { itunesUrl, bigArt } from '../src/lyrics/artwork.js';
-import { fetchLyrics } from '../src/lyrics/lrclib.js';
 
 const assert = (cond, msg) => { if (!cond) { console.error('FAIL:', msg); process.exitCode = 1; } else console.log('ok:', msg); };
 
@@ -78,19 +77,4 @@ await new Promise((done) => {
 await import('./render.tests.mjs');
 await import('./i18n.tests.mjs');
 
-// --- live LRCLIB chain (server context, real network) ---
-const res = await fetchLyrics({ artist: 'Coldplay', title: 'Fix You', duration: 295 });
-console.log('live fetch source:', res.source, '| synced:', res.synced, '| instrumental:', res.instrumental);
-assert(res.synced, 'live LRCLIB /api/get returned synced lyrics');
-const parsed = parseLrc(res.rawLrc);
-assert(parsed.length > 20, `live LRC parsed to ${parsed.length} lines`);
-console.log('first 3 lines:', parsed.slice(0, 3).map(l => `${l.time.toFixed(1)} ${l.text}`));
-
-// plain fallback path (fake artist won't match; lyrics.ovh too -> expect throw)
-try {
-  await fetchLyrics({ artist: 'Zzqx NoArtist', title: 'NoTrack99' });
-  console.log('unexpected success');
-} catch (e) {
-  assert(true, 'no-results throws cleanly: ' + e.message);
-}
 console.log('ALL DONE');

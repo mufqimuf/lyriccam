@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "test": "node test/run_tests.mjs && node --test src/sources/sources.test.mjs && powershell -NoProfile -ExecutionPolicy Bypass -File test/discord-reader.tests.ps1 && powershell -NoProfile -ExecutionPolicy Bypass -File test/lyricam-command.tests.ps1",
+    "test:live": "node test/live.tests.mjs",
     "serve": "python -m http.server 8770"
   }
 }
