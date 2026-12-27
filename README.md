@@ -149,7 +149,7 @@ lyriccam/
 │   ├── sources/
 │   │   ├── bridge.js       # reads now playing from the local helper
 │   │   ├── cleanTrack.js   # cleans YouTube titles (Official Video, VEVO, feat.)
-│   │   └── ...             # youtube/spotify/manual (older experiments)
+│   │   └── lyricSource.js  # small event emitter used by bridge.js
 │   └── sync/remote.js      # syncs Chrome settings to the OBS output
 ├── assets/icons/           # interface icons from Git Aset (not under the MIT License)
 ├── vendor/mediapipe/       # face tracking and person cutout, runs locally

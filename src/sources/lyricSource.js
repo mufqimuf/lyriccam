@@ -1,19 +1,6 @@
-// LyricCam — common audio source interface.
-//
-// Every source module (youtube.js, spotify.js, manual.js) exports an object
-// implementing LyricSource:
-//   getName()      -> string
-//   getNowPlaying()-> { title, artist, durationSec, positionSec } | null
-//   onPosition(cb) -> unsubscribe fn; cb({ positionSec }) called ~1s cadence
-//   isReady()      -> bool
-//
-// Track change events are routed through sourceManager.js (currentTrackChanged),
-// so sources only need to report data; the manager diffs identity.
+// LyricCam — event emitter used by the song source (bridge.js).
 
-export const TRACK_CHANGED = 'currentTrackChanged';
-export const POSITION_TICK = 'positionTick';
-
-/** Simple event emitter shared by sources & manager. */
+/** Simple event emitter. */
 export class Emitter {
   constructor() {
     this._handlers = new Map();
@@ -28,20 +15,4 @@ export class Emitter {
       try { cb(payload); } catch (e) { console.error('[LyricSource] handler error', e); }
     });
   }
-}
-
-/** Normalizes a raw now-playing snapshot to the canonical shape. */
-export function normalizeTrack({ title, artist, durationSec, positionSec }) {
-  if (title == null) return null;
-  return {
-    title: String(title),
-    artist: artist == null ? '' : String(artist),
-    durationSec: Number.isFinite(durationSec) ? durationSec : 0,
-    positionSec: Number.isFinite(positionSec) ? positionSec : 0,
-  };
-}
-
-/** Stable identity used to detect track changes (manager compares this). */
-export function trackKey(t) {
-  return t ? `${t.artist}::${t.title}::${t.durationSec}` : null;
 }
