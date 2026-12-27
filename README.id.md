@@ -149,7 +149,7 @@ lyriccam/
 │   ├── sources/
 │   │   ├── bridge.js       # baca lagu yang diputar dari helper lokal
 │   │   ├── cleanTrack.js   # rapihin judul YouTube (Official Video, VEVO, feat.)
-│   │   └── ...             # youtube/spotify/manual (eksperimen lama)
+│   │   └── lyricSource.js  # event emitter kecil yang dipakai bridge.js
 │   └── sync/remote.js      # sinkron pengaturan Chrome ke output OBS
 ├── assets/icons/           # ikon UI dari Git Aset (di luar Lisensi MIT)
 ├── vendor/mediapipe/       # tracking wajah dan pemisah orang, jalan lokal
